@@ -1,0 +1,101 @@
+[
+ {
+  "id": "mod-revels-end",
+  "name": "Revel's End",
+  "kind": "site",
+  "state": "hidden",
+  "px": [
+   1132.5,
+   295.0
+  ],
+  "summary": ""
+ },
+ {
+  "id": "mod-lost-spire-of-netheril",
+  "name": "Lost Spire of Netheril",
+  "kind": "site",
+  "state": "hidden",
+  "px": [
+   1862.0,
+   945.0
+  ],
+  "summary": ""
+ },
+ {
+  "id": "mod-caves-of-hunger",
+  "name": "Caves of Hunger",
+  "kind": "site",
+  "state": "hidden",
+  "px": [
+   2554.5,
+   398.0
+  ],
+  "summary": ""
+ },
+ {
+  "id": "mod-ythryn",
+  "name": "Ythryn",
+  "kind": "site",
+  "state": "hidden",
+  "px": [
+   2804.5,
+   646.5
+  ],
+  "summary": ""
+ },
+ {
+  "id": "mod-wyrmdoom-crag",
+  "name": "Wyrmdoom Crag",
+  "kind": "site",
+  "state": "hidden",
+  "px": [
+   2558.0,
+   1292.5
+  ],
+  "summary": ""
+ },
+ {
+  "id": "mod-skytower-shelter",
+  "name": "Skytower Shelter",
+  "kind": "site",
+  "state": "hidden",
+  "px": [
+   2280.5,
+   1416.5
+  ],
+  "summary": ""
+ },
+ {
+  "id": "mod-cackling-chasm",
+  "name": "Cackling Chasm",
+  "kind": "site",
+  "state": "hidden",
+  "px": [
+   1631.0,
+   1510.5
+  ],
+  "summary": ""
+ },
+ {
+  "id": "mod-cave-of-the-berserkers",
+  "name": "Cave of the Berserkers",
+  "kind": "site",
+  "state": "hidden",
+  "px": [
+   2035.5,
+   1222.5
+  ],
+  "summary": ""
+ },
+ {
+  "id": "mod-dark-duchess",
+  "name": "Dark Duchess",
+  "kind": "site",
+  "state": "hidden",
+  "px": [
+   303.5,
+   736.0
+  ],
+  "summary": ""
+ }
+]

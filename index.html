@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Icewind Dale Map</title>
+<link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+</head><body class="player">
+<div id="map"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="3"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter><filter id="rough-soft"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter></svg>
+
+<div id="clock" class="card"><div class="d fell" id="cd"></div><div class="s" id="cs"></div></div>
+<div id="wx" class="card"><canvas id="snow"></canvas><div style="position:relative">
+  <div class="muted">Weather now</div><h3 class="fell" id="wxn"></h3>
+  <div class="row" id="wxc"></div><div class="muted" id="wxl"></div>
+  <details><summary>Effects</summary><ul id="wxe"></ul></details>
+  <details id="wxfd"><summary>Next 24 hours (Druidcraft)</summary><ul id="wxf" style="list-style:none;padding-left:0"></ul></details></div></div>
+<div id="dmbar" class="dm-only"><span id="sync" class="chip">Not synced</span><button id="bTime">Time</button><button id="bWx">Weather</button><button id="bAdd">Add pin</button><button id="bPaint">Terrain</button><button id="bLog">Log session</button><button id="bHold">Live</button><button id="bSet">Settings</button></div>
+<div id="bar" class="card"><span class="rod l"></span><span class="rod r"></span><button id="bRoute">Plan a route</button><button id="bEv">Events &amp; quests</button><button id="bVen">Ventures</button><button id="bMaps">Maps</button><button id="bNight">Day/night</button><button id="bParty">Find party</button></div>
+<div id="trip" class="card"></div>
+<div id="viewer" style="display:none;position:fixed;inset:0;z-index:2000;background:#05090e;overflow:auto"></div>
+<aside id="drawer" class="card" aria-live="polite"></aside>
+<script>window.MODE="player";</script>
+<script src="leaflet.js"></script><script src="app.js"></script>
+</body></html>

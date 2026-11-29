@@ -1,0 +1,825 @@
+{
+'use strict';
+const DM = window.MODE === 'dm';
+const BIN = { dm: '6b0988b21b390e1b559b8a7f', pub: '6b0988e01b390e1b559b8b04' };
+const API = 'https://api.jsonbin.io/v3/b/';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
+const clone = o => JSON.parse(JSON.stringify(o));
+const short = t => String(t).replace(/\s*\(Session[^)]*\)/, '');
+
+// ---------------- rules data ----------------
+const WX = [null,
+ { n: 'Clear Skies', d: 2, w: 'No wind', t: -50, thr: .5, e: ['Disadvantage on sight-based Perception'] },
+ { n: 'Light Cloud Coverage', d: 1, w: 'Mild wind', t: -55, thr: .75, e: ['Disadvantage on sight-based Perception'] },
+ { n: 'Overcast', d: 1, w: 'Moderate wind', t: -65, thr: 0, e: ['Disadvantage on ranged attacks', 'Sight-based Perception impossible', 'Disadvantage on attack rolls'] },
+ { n: 'Storm Clouds', d: 1, w: 'Severe wind', t: -80, thr: 0, e: ['Disadvantage on ranged attacks', 'Disadvantage on hearing-based Perception', 'Sight-based Perception impossible', 'Disadvantage on attack rolls', 'Extreme cold: DC 10 Con save each hour or 1 Exhaustion (no cold resistance)'] },
+ { n: 'Light Snow Dusting', d: 1, w: 'No wind', t: -60, thr: 1, e: ['Disadvantage on sight-based Perception'] },
+ { n: 'Heavy Snowfall', d: 1, w: 'Mild wind', t: -70, thr: 0, e: ['Sight-based Perception impossible', 'Disadvantage on attack rolls', 'Extreme cold: DC 10 Con save each hour (no cold resistance)'] },
+ { n: 'Blizzard', d: 2, w: 'Moderate wind', t: -90, thr: 0, e: ['Disadvantage on ranged attacks', 'Hearing range 100 ft; disadvantage on hearing-based Perception', 'Without goggles you are Blinded, even in light', 'Unnatural light reaches only 30 ft', 'Extreme cold: DC 10 Con save each hour (no cold resistance)', 'Open flames go out', 'Navigator: DC 15 Wisdom (Survival) each hour. 14–10: no progress. 9 or lower: a random untied member is lost (group DC 15 each hour to find them)', 'Concentration: DC 10 Con save at the end of each turn'] },
+ { n: 'White Out', d: 1, w: 'Severe wind', t: -130, thr: 0, e: ['Disadvantage on ranged attacks', 'Hearing range 30 ft; disadvantage on hearing-based Perception', 'Without goggles you are Blinded, even in light', 'Unnatural light reaches only 10 ft', 'Extreme cold: DC 10 with cold resistance, DC 15 without', 'Open flames go out', 'Navigator: DC 18 Wisdom (Survival) each hour. 17–15: no progress. 14–10: an untied member is lost. 9 or lower: a tied member is lost (find DC 18)', 'Concentration: DC 10 Con save at the end of each turn'] },
+ { n: 'Extreme Fog', d: 1, w: 'No wind', t: -55, thr: 1, e: ['Disadvantage on sight-based Perception', 'Unnatural light reaches only 5 ft', 'Navigator: DC 12 Wisdom (Survival) each hour. 11–8: no progress. 7 or lower: an untied member is lost (find DC 12)'] },
+ { n: 'Lightning Storm', d: 2, w: 'Mild wind', t: -60, thr: 'lightning', e: ['Disadvantage on sight-based Perception', 'Open tundra: roll d100 each hour; on 001 lightning strikes (DC 15 Dex, 8d8 lightning, half on a success; creatures within 15 ft DC 15 Dex, half of that on a failure)', 'Mountains: 50% chance each hour of an avalanche from booming thunder', 'Disadvantage on hearing-based Perception'] },
+ { n: 'Hail Storm', d: 1, w: 'Severe wind', t: -80, thr: 0, e: ['Disadvantage on ranged attacks', 'Disadvantage on hearing-based Perception', 'Sight-based Perception impossible', 'Disadvantage on attack rolls', 'Extreme cold: DC 10 Con save each hour (no cold resistance)', 'Hail: DC 10 Dex save each hour, 1d12 bludgeoning (half on a success)'] },
+ { n: 'Wind Vortex', d: 1, w: 'Severe wind', t: -110, thr: .5, e: ['Disadvantage on ranged attacks', 'Disadvantage on hearing- and sight-based Perception', 'Extreme cold: DC 10 with cold resistance, DC 15 without', 'Open flames go out'] }];
+const CHAIN = { 1: [2, 5, 9], 2: [1, 3, 5], 3: [2, 4, 11], 4: [3, 6, 10], 5: [2, 6, 10], 6: [3, 7, 11], 7: [4, 6, 8], 8: [5, 6, 7], 9: [1, 5, 12], 10: [4, 5, 6], 11: [3, 6, 7], 12: [1] };
+const PACE_DEF = { 1: 1, 2: 1, 3: 1, 4: .75, 5: 1, 6: .75, 7: .5, 8: .25, 9: 1, 10: 1, 11: .75, 12: .5 };
+const NAV = { 7: 15, 8: 18, 9: 12 };
+const d4 = () => 1 + Math.floor(Math.random() * 4);
+function rollEvent(id) { // duration (h) and next event, per the PDF
+  const two = WX[id].d === 2, r = two ? d4() + d4() : d4();
+  const opts = CHAIN[id], k = opts.length === 1 ? 0 : two ? (r <= 4 ? 0 : r <= 6 ? 1 : 2) : (r <= 2 ? 0 : r === 3 ? 1 : 2);
+  return { id, min: r * 60, next: opts[k] };
+}
+const MONTHS = ['Hammer', 'Alturiak', 'Ches', 'Tarsakh', 'Mirtul', 'Kythorn', 'Flamerule', 'Eleasis', 'Eleint', 'Marpenoth', 'Uktar', 'Nightal'];
+const FEST = { 0: 'Midwinter', 3: 'Greengrass', 6: 'Midsummer', 8: 'Highharvestide', 10: 'Feast of the Moon' };
+function yearDays(y) { const l = []; for (let m = 0; m < 12; m++) { for (let d = 1; d <= 30; d++) l.push(MONTHS[m] + ' ' + d); if (FEST[m]) l.push(FEST[m]); if (m === 6 && y % 4 === 0) l.push('Shieldmeet'); } return l; }
+function dateOf(day) { let idx = 11 + day - 1, y = 1492; for (;;) { const l = yearDays(y); if (idx < l.length) return { label: l[idx], year: y, fest: !/\d/.test(l[idx]) }; idx -= l.length; y++; } }
+const STONES_TXT = "Ten deaths within the ring lit the stones one by one. At Midwinter, Thruun, the beast of Malar, tore up through the frozen earth, and Auril's roc fled the sky.";
+
+// ---------------- state ----------------
+const DEF = {
+  v: 1, clock: { day: 20, minute: 840 }, moonFull: 6, aurora: false,
+  weather: { id: 5, left: 180, next: 8, fc: [], showFc: true },
+  travel: { dogRests: false, hpd: 6, roadCal: 1, usePace: true, pace: PACE_DEF, nav: 5, goggles: true },
+  party: null, loc: {}, pins: [], quests: {},
+  stones: { status: 'Awakened — Thruun loose', text: STONES_TXT },
+  hag: {
+    'caer-dineval': { name: 'The Hag & The Hound: On the Rocks', ms: [["Site leased from Sheriff Roark Thistlebeard (S13)", 1], ["Brand partnership with Oak Locke of Outlander Outfitters (S22)", 1], ["Good Mead miners arrive to work the rebuild (S23)", 1], ["Site cleared", 1], ["Crew housing", 0], ["Cellars dug", 0], ["Frames raised", 0], ["Walls up", 0], ["Roofs on", 0], ["Brew hall vats installed", 0], ["Dry stores for grain, hops and honey", 0], ["Sled yard and kennels", 0], ["Loading yard and shipping depot", 0], ["Kitchen", 0], ["Tavern hall", 0], ["Soft opening", 0], ["Guest rooms", 0], ["Grand opening", 0], ["Town wall: trenches dug, stone delivered", 0], ["Town wall: low stone wall and timber gates", 0], ["Town wall: stone gatehouses", 0], ["Town wall: towers", 0]] },
+    targos: { name: 'The Hag & The Hound: On the Water', ms: [["Torvald Brask takes over the Luskan Arms to rebuild it (S27)", 1], ["Rubble cleared, ceiling shored", 0], ["Hall, bar and kitchen", 0], ["Rooms upstairs", 0], ["Reopened as On the Water", 0]] }
+  },
+  terrain: {},
+  routes: [{"a": "easthaven", "b": "caer-dineval", "name": "Easthaven ⇄ Caer-Dineval sled route", "status": "active", "text": "Opened through Scython's bargain (S16), with Sephek invested. Travis runs the dog teams from the Caer (S22)."}, {"a": "easthaven", "b": "bryn-shander", "name": "Easthaven ⇄ Bryn Shander (kennel hub)", "status": "proposed", "text": "Planned leg to the party's Cold Nose Kennels in Bryn Shander, the hub of the route."}, {"a": "bryn-shander", "b": "targos", "name": "Bryn Shander ⇄ Targos", "status": "proposed", "text": "Planned leg carrying Hag & Hound ale to On the Water."}, {"a": "bryn-shander", "b": "caer-dineval", "name": "Bryn Shander ⇄ Caer-Dineval", "status": "proposed", "text": "Planned leg that closes the loop back to the brewery."}],
+  log: [], hold: false
+};
+let S = clone(DEF);
+function ensureFc() {
+  const w = S.weather; let tot = w.left + w.fc.reduce((a, b) => a + b.min, 0);
+  let lastNext = w.fc.length ? w.fc[w.fc.length - 1].next : w.next;
+  while (tot < 26 * 60) { const e = rollEvent(lastNext); w.fc.push(e); tot += e.min; lastNext = e.next; }
+}
+function advance(min) {
+  S.clock.minute += min; while (S.clock.minute >= 1440) { S.clock.minute -= 1440; S.clock.day++; }
+  const w = S.weather; w.left -= min;
+  while (w.left <= 0) { ensureFc(); const e = w.fc.shift(); w.id = e.id; w.next = e.next; w.left += e.min; }
+  ensureFc();
+}
+function newChain(id) { const e = rollEvent(id || (1 + Math.floor(Math.random() * 12))); S.weather.id = e.id; S.weather.left = e.min; S.weather.next = e.next; S.weather.fc = []; ensureFc(); }
+
+// ---------------- map ----------------
+const W = 3000, H = 2108;
+const map = L.map('map', { crs: L.CRS.Simple, minZoom: -2.2, maxZoom: 1.5, zoomSnap: .25, attributionControl: false, zoomControl: false, maxBounds: [[-1700, -1200], [H + 1700, W + 1200]], maxBoundsViscosity: .5 });
+const ll = (x, y) => L.latLng(H - y, x);
+L.imageOverlay('map.webp', [[0, 0], [H, W]], { className: 'dayimg' }).addTo(map);
+const nightImg = L.imageOverlay('map-night.webp', [[0, 0], [H, W]], { className: 'nightimg', opacity: 0 }).addTo(map);
+if (innerWidth < 600) map.fitBounds([[H - 1450, 650], [H - 780, 1650]]); else map.fitBounds([[0, 0], [H, W]]);
+
+const hexLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map), tradeLayer = L.layerGroup().addTo(map), pinLayer = L.layerGroup().addTo(map);
+
+let D = null, LOC = {}, HX = null, R = 0, DMSITES = [];
+let forceLight = null;
+const moonIllum = d => { const age = ((d - S.moonFull) % 30.4375 + 30.4375) % 30.4375; return (1 + Math.cos(2 * Math.PI * age / 30.4375)) / 2 };
+function lightNow() {
+  const h = S.clock.minute / 60, w = WX[S.weather.id], il = moonIllum(S.clock.day);
+  const phase = forceLight || (h >= 10 && h < 14 ? 'twilight' : h >= 9.5 && h < 10 ? 'dusk' : 'night');
+  if (w.thr === 'lightning') return { phase, text: 'Dim — flashes of lightning' };
+  if (!w.thr) return { phase, text: `Dark — no natural light (${w.n})` };
+  if (phase === 'twilight') return { phase, text: 'Dim — twilight' };
+  const moonUp = h >= 20 || h < 6, aur = S.aurora && (h >= 22 || h < 2);
+  if (aur) return { phase, text: "Dim — Auril's aurora" };
+  if (moonUp && il >= (w.thr === 1 ? .95 : w.thr)) return { phase, text: `Dim — ${Math.round(il * 100)}% moon` };
+  return { phase, text: moonUp ? `Dark — the moon is too thin (${Math.round(il * 100)}%)` : 'Dark — the moon has not risen' };
+}
+const fmtClock = m => { const h = Math.floor(m / 60) % 24, mm = Math.floor(m % 60), ap = h >= 12 ? 'PM' : 'AM'; return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${ap}` };
+const fmtH = h => { const H_ = Math.floor(h), m = Math.round((h - H_) * 60); return m === 60 ? `${H_ + 1} h` : m ? `${H_} h ${m} m` : `${H_} h` };
+function drawTime() {
+  const dt = dateOf(S.clock.day), il = moonIllum(S.clock.day);
+  $('#cd').textContent = `${dt.label}, ${dt.year} DR`;
+  $('#cs').textContent = `${fmtClock(S.clock.minute)} · Day ${S.clock.day} · moon ${Math.round(il * 100)}%`;
+  const L_ = lightNow(); nightImg.setOpacity(L_.phase === 'night' ? 1 : L_.phase === 'dusk' ? .5 : 0);
+  document.body.classList.toggle('isnight', L_.phase === 'night');
+}
+function drawWx() {
+  const w = S.weather, e = WX[w.id], pace = S.travel.usePace ? S.travel.pace[w.id] : 1;
+  $('#wxn').textContent = e.n;
+  $('#wxc').innerHTML = [`${e.t}°F`, esc(e.w), `≈ ${Math.max(1, Math.round(w.left / 60))} h left`, pace < 1 ? `Travel ×${pace}` : 'Normal pace'].map(t => `<span class="chip">${t}</span>`).join('');
+  $('#wxl').textContent = lightNow().text;
+  $('#wxe').innerHTML = e.e.map(x => `<li>${esc(x)}</li>`).join('');
+  const show = DM || w.showFc;
+  $('#wxfd').style.display = show && w.fc.length ? '' : 'none';
+  let t = S.clock.minute + w.left, acc = w.left;
+  $('#wxf').innerHTML = w.fc.filter(f => { const ok = acc < 24 * 60; acc += f.min; return ok }).map(f => { const s = t; t += f.min; return `<li><b>${fmtClock(s)}</b> ${esc(WX[f.id].n)} <span class="muted">· ${f.min / 60} h</span></li>` }).join('') + (DM && !w.showFc ? '<li class="muted">Hidden from players</li>' : '');
+}
+{ const c = $('#snow'), x = c.getContext('2d'); let fl = []; const rs = () => { c.width = c.offsetWidth; c.height = c.offsetHeight; fl = Array.from({ length: 40 }, () => ({ x: Math.random() * c.width, y: Math.random() * c.height, s: .5 + Math.random() * 1.5 })) }; rs(); addEventListener('resize', rs);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) (function f() { x.clearRect(0, 0, c.width, c.height); x.fillStyle = 'rgba(110,140,165,.75)'; for (const p of fl) { p.y += p.s; p.x += Math.sin(p.y / 20) * .4; if (p.y > c.height) p.y = -4; x.fillRect(p.x, p.y, p.s + .5, p.s + .5) } requestAnimationFrame(f) })(); }
+
+// ---------------- icons (carved-tablet style) ----------------
+const INK = '#2b1d12', PAR = '#f6efdc';
+const SHIELD = 'M3 3h34v17c0 13-8.5 20-17 24C11.5 40 3 33 3 20z', SHIELD_IN = 'M7 7h26v13c0 10-6.5 15.5-13 18.7C13.5 35.5 7 30 7 20z';
+const TABLET = 'M7 43V17a13 13 0 0126 0v26z', TABLET_IN = 'M10.5 40V17.5a9.5 9.5 0 0119 0V40z';
+const EMB = {
+ keep: `<path d="M12 31V16h3v3h3v-3h4v3h3v-3h3v15z" fill="${INK}"/><path d="M18 31v-5a2 2 0 014 0v5z" fill="${PAR}"/>`,
+ tower: `<path d="M16 31V15h-1.5v-4H17v2h2v-2h2v2h2v-2h2.5v4H24v16z" fill="${INK}"/><rect x="19" y="18" width="2" height="4" rx="1" fill="${PAR}"/><path d="M18.5 31v-4a1.5 1.5 0 013 0v4z" fill="${PAR}"/>`,
+ fish: `<path d="M9 21c4-6.5 11.5-6.5 15.5 0C20.5 27.5 13 27.5 9 21zM24.5 21l5.5-4.5v9z" fill="${INK}"/><circle cx="12.6" cy="20.2" r="1.2" fill="${PAR}"/><path d="M16 17.5c1.5 2 1.5 5 0 7" stroke="${PAR}" stroke-width=".9" fill="none"/>`,
+ ship: `<path d="M10 25h20l-3.5 5.5h-13z" fill="${INK}"/><path d="M20 11v14" stroke="${INK}" stroke-width="1.6"/><path d="M21 12.5l7 10h-7zM19 14.5l-6 8h6z" fill="${INK}"/>`,
+ crown: `<path d="M11 27l-1.5-11 5.5 5 5-8 5 8 5.5-5L29 27z" fill="${INK}"/><rect x="11" y="28" width="18" height="3" fill="${INK}"/><circle cx="20" cy="23" r="1.3" fill="${PAR}"/>`,
+ bee: `<path d="M14.5 13.5c-4-2-6.5 1.5-3.5 4l5 1.5zM25.5 13.5c4-2 6.5 1.5 3.5 4l-5 1.5z" fill="${PAR}" stroke="${INK}" stroke-width="1.2"/><ellipse cx="20" cy="23.5" rx="4.6" ry="6.6" fill="${INK}"/><circle cx="20" cy="14.8" r="2.4" fill="${INK}"/><path d="M15.8 21.5h8.4M15.6 25h8.8" stroke="${PAR}" stroke-width="1.3"/>`,
+ hook: `<ellipse cx="20" cy="28.5" rx="8.5" ry="3" fill="${INK}"/><path d="M20 10v11.5c0 3.5-4.5 3.5-4.5.5" stroke="${INK}" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M14.3 21l1.2-1.8 1 2" fill="${INK}"/>`,
+ gem: `<path d="M12.5 17l3.5-4.5h8l3.5 4.5L20 31z" fill="${INK}"/><path d="M12.5 17h15M16 12.5l4 4.5 4-4.5M20 17v13" stroke="${PAR}" stroke-width=".9" fill="none"/>`,
+ pine: `<path d="M20 9.5l6 8h-3l5.5 7.5H22v5.5h-4V25h-6.5l5.5-7.5h-3z" fill="${INK}"/>`,
+ waves: `<path d="M11 17c3-3 6 3 9 0s6 3 9 0M11 22.5c3-3 6 3 9 0s6 3 9 0M11 28c3-3 6 3 9 0s6 3 9 0" stroke="${INK}" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+ cave: `<path d="M11 36l9-16.5L29 36z" fill="${INK}"/><path d="M17 36v-4.5a3 3 0 016 0V36z" fill="${PAR}"/>`,
+ peak: `<path d="M9.5 36l7.5-13 3.5 5.5 4.5-9 7 16.5z" fill="${INK}"/><path d="M25 19.5l2.3 5.2-2.3-1.4-2.2 1.4z" fill="${PAR}"/>`,
+ picks: `<g stroke="${INK}" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M13.5 35l13-13M26.5 35l-13-13"/><path d="M10 23.5c2.5-4 6.5-4.5 8.5-2.5M30 23.5c-2.5-4-6.5-4.5-8.5-2.5"/></g>`,
+ lake: `<path d="M11.5 24c2.8-2.6 5.6 2.6 8.5 0s5.7 2.6 8.5 0M11.5 29c2.8-2.6 5.6 2.6 8.5 0s5.7 2.6 8.5 0M13.5 34c2.2-2 4.4 2 6.5 0s4.4 2 6.5 0" stroke="${INK}" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+ wreck: `<path d="M10.5 33l19-3.5-2.5 6H14z" fill="${INK}"/><path d="M17 32l4.5-13.5" stroke="${INK}" stroke-width="1.8"/><path d="M22 19l5.5 6-6.5 1.5z" fill="${INK}"/>`,
+ fort: `<path d="M11 36V25l2-3 2 3 2-3 2 3 2-3 2 3 2-3 2 3 2-3 2 3v11z" fill="${INK}"/><path d="M17.5 36v-5a2.5 2.5 0 015 0v5z" fill="${PAR}"/>`,
+ stones: `<path d="M11.5 36v-9l2-3.5 2 3.5v9zM18 36V21.5l2-3.5 2 3.5V36zM24.5 36v-9l2-3.5 2 3.5v9z" fill="${INK}"/><path d="M20 24v5M18.8 26.5h2.4" stroke="${PAR}" stroke-width=".9"/>`,
+ tankard: `<path d="M13 23h10v12.5H13z" fill="${INK}"/><path d="M23 25.5h2.5a2 2 0 012 2v3a2 2 0 01-2 2H23" stroke="${INK}" stroke-width="1.8" fill="none"/><path d="M12 23.5c-.5-3.5 3-4.5 5-2.5 1-2.5 5.5-2.5 6.5.8z" fill="${PAR}" stroke="${INK}" stroke-width="1.2"/>`,
+ nautiloid: `<circle cx="18.5" cy="24.5" r="8" fill="${INK}"/><path d="M18.5 24.5a1.4 1.4 0 012.8 0 2.8 2.8 0 01-5.6 0 4.2 4.2 0 018.4 0 5.6 5.6 0 01-11.2 0" stroke="${PAR}" stroke-width="1.1" fill="none"/><g stroke="${INK}" stroke-width="1.5" fill="none" stroke-linecap="round"><path d="M23.5 30c2.6 1.4 3.4 3.6 2.2 6.4M21 31.8c1.4 1.8 1.2 4-.6 5.6M25.6 27.4c2.6.2 3.8 1.8 3.4 4.2M18 32.4c.2 1.8-.6 3.2-2.2 4"/></g>`,
+ sled: `<path d="M12.5 24h12l2-4" stroke="${INK}" stroke-width="1.8" fill="none" stroke-linecap="round"/><rect x="13" y="25.5" width="11" height="5" fill="${INK}"/><path d="M10.5 33h17c2 0 3-1 3.2-3" stroke="${INK}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`,
+};
+// Town heraldry, drawn from each town's "In a Nutshell" Heraldry line in the module.
+const HER = (() => { const ink = `stroke="${INK}" stroke-width=".7"`, W = '#efe6cf', DB = '#2c4a6e', SB = '#8fb4cf', BLK = '#22170e', RED = '#a3291c', GOLD = '#c9a13b';
+ const fish = (fill, rot, cx = 20, cy = 31) => `<g transform="rotate(${rot} ${cx} ${cy})"><path d="M${cx - 6.5} ${cy}c3-2.8 8.5-2.8 11.5 0-3 2.8-8.5 2.8-11.5 0z" fill="${fill}" ${ink}/><path d="M${cx + 5} ${cy}l3.2-2.6v5.2z" fill="${fill}" ${ink}/><circle cx="${cx - 4.6}" cy="${cy - .5}" r=".7" fill="${INK}"/></g>`;
+ return {
+ 'bryn-shander': { f: W, c: `<path d="M20 18.5V37" stroke="#9a7326" stroke-width="1.3"/>${[21, 24, 27, 30].map(y => `<ellipse cx="18.5" cy="${y}" rx="1.3" ry="2.2" transform="rotate(-28 18.5 ${y})" fill="${GOLD}" ${ink}/><ellipse cx="21.5" cy="${y}" rx="1.3" ry="2.2" transform="rotate(28 21.5 ${y})" fill="${GOLD}" ${ink}/>`).join('')}<ellipse cx="20" cy="18.3" rx="1.2" ry="2.2" fill="${GOLD}" ${ink}/><g stroke="${BLK}" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M18.6 16.2C15.5 15.6 12.8 13.4 11.6 9M14.3 13.8l-2.6-.4M16.4 15.3l-.9-3.6M21.4 16.2c3.1-.6 5.8-2.8 7-7.2M25.7 13.8l2.6-.4M23.6 15.3l.9-3.6"/></g>` },
+ 'caer-dineval': { f: DB, c: `<path d="M15 26V13.5v-3h2.4v2h1.4v-2h2.4v2h1.4v-2H25v3V26z" fill="#b9b4a8" ${ink}/><path d="M18.6 26v-3a1.4 1.4 0 012.8 0v3z" fill="${INK}"/><path d="M15 17h10M15 21.5h10" stroke="${INK}" stroke-width=".4" opacity=".6"/>${fish(RED, 180, 20, 31.5).replace('rotate(180', 'scale(-1 1) translate(-40 0) rotate(0')}` },
+ termalaine: { f: SB, c: `<path d="M12 40c-1-7.5 1-12.5 4-15.5l4 5.2 4-5.2c3 3 5 8 4 15.5z" fill="#6f7f86" ${ink}/><circle cx="15.8" cy="32" r="1.3" fill="${W}" ${ink}/><circle cx="24.2" cy="32" r="1.3" fill="${W}" ${ink}/><ellipse cx="20" cy="20" rx="4.3" ry="5.6" fill="#d98c94" ${ink}/><path d="M18.3 17.2c.8-1.3 2.2-1.6 3-1" stroke="#f6d4d8" stroke-width=".9" fill="none"/>` },
+ 'good-mead': { f: W, c: `<path d="M15 14h10l-1.2 19.5c0 1.8-7.6 1.8-7.6 0z" fill="#6b4423" ${ink}/><ellipse cx="20" cy="14" rx="5" ry="1.4" fill="#8a5a30" ${ink}/><path d="M15.4 19.5h9.2M15.7 26h8.6" stroke="#4a2c14" stroke-width=".7"/><path d="M25 17.5c4.2 0 5.3 3.2 4.3 7-.6 2.2-2.2 3.2-4.8 3.2M28.6 19.8l2.2-1.8M29.4 23.4l2-.2" stroke="${INK}" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M25 17.5c4.2 0 5.3 3.2 4.3 7-.6 2.2-2.2 3.2-4.8 3.2M28.6 19.8l2.2-1.8M29.4 23.4l2-.2" stroke="#e3d6b0" stroke-width="1.3" fill="none" stroke-linecap="round"/>` },
+ targos: { f: '#9cc0d8', c: `<path d="M10 27.5h20.5l-3.6 5h-13.4z" fill="${BLK}"/><path d="M19 10.5v17" stroke="${BLK}" stroke-width="1.4"/><path d="M19.8 12c5.2 2.2 6.4 8.5 5.6 14.3h-5.6z" fill="${BLK}"/><path d="M19 10.5l4 1-4 1z" fill="${BLK}"/><path d="M9 35c2.5-1.6 5 1.6 7.5 0s5 1.6 7.5 0 5 1.6 7.5 0" stroke="#3d6f9e" stroke-width="1" fill="none"/>` },
+ easthaven: { f: '#8a9399', c: `<rect x="5" y="21" width="15" height="20" fill="#7a5230"/><rect x="20" y="21" width="15" height="20" fill="${DB}"/><path d="M18.7 39V24h-.6v-2h1.1v1h.8v-1h.8v1h.8v-1h1.1v2h-.6V39z" fill="#f2efe6" ${ink}/><g stroke="#f7f5ef" stroke-width="1.1" stroke-linecap="round"><path d="M20 9.3v8.4M16.4 11.4l7.2 4.2M23.6 11.4l-7.2 4.2"/><path d="M19 10.1l1 .9 1-.9M19 16.9l1-.9 1 .9" fill="none"/></g>` },
+ lonelywood: { f: '#3f5f3a', c: `<path d="M17.4 6h5.2L20 22z" fill="#f2f2ee" ${ink}/><path d="M16.8 40c.6-6.5 1.6-11.6 3.2-15.6 1.6 4 2.6 9.1 3.2 15.6z" fill="#efe3c2" ${ink}/><path d="M17.6 35h4.8M18.1 31h3.8" stroke="#b9a676" stroke-width=".6"/>` },
+ 'caer-konig': { f: DB, c: `<path d="M7 7h26v14.5h-3V10H10v11.5H7z" fill="#f2f2ee"/><path d="M20 16c3.4 3.5 3.4 11 0 16-3.4-5-3.4-12.5 0-16z" fill="#f2f2ee" ${ink}/><path d="M20 30.5l-3.6 6.5h7.2z" fill="#f2f2ee" ${ink}/><circle cx="20" cy="19.5" r=".7" fill="${INK}"/>` },
+ bremen: { f: W, c: `<rect x="5" y="25" width="15" height="3.6" fill="#3d6f9e"/><path d="M22 26.8L34 18.5v17z" fill="#3d6f9e"/><circle cx="20" cy="19.5" r="4.6" fill="${GOLD}" ${ink}/>` },
+ 'dougans-hole': { f: SB, c: `<path d="M17.2 22V10l1-1.6h3.6l1 1.6v12z" fill="#7d8288" ${ink}/><path d="M18.5 12.5v7.5M21.3 11.5v7" stroke="#5f646a" stroke-width=".6"/>${fish('#c9cfd3', 38, 20, 28.5)}${fish('#c9cfd3', -38, 20, 28.5)}` },
+ } })();
+// the second Dougan's Hole fish should face upper-right: mirror it
+HER['dougans-hole'].c = HER['dougans-hole'].c.replace(/<g transform="rotate\(-38 20 28.5\)">/, '<g transform="translate(40 0) scale(-1 1) rotate(38 20 28.5)">');
+const SITE_EMB = id => /cairn|peak|crag|spire/.test(id) ? 'peak' : /dwarven|halls|mine/.test(id) ? 'picks' : /maer|lac-|lake|sea/.test(id) ? 'lake' : /ascendant|nautiloid/.test(id) ? 'nautiloid' : /wreck|duchess/.test(id) ? 'wreck' : /karkolohk|fort|revel|shelter|tower/.test(id) ? 'fort' : /stones/.test(id) ? 'stones' : 'cave';
+const crest = (id, faded) => { const h = HER[id] || { f: PAR, c: EMB.keep };
+  return `<svg class="pin crest${faded ? ' faded' : ''}" viewBox="0 0 40 46"><defs><clipPath id="cl-${id}"><path d="${SHIELD_IN}"/></clipPath><linearGradient id="gl-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient></defs><path d="${SHIELD}" fill="${PAR}" stroke="${INK}" stroke-width="2.6"/><g clip-path="url(#cl-${id})"><rect x="0" y="0" width="40" height="46" fill="${h.f}"/>${h.c}<rect x="0" y="0" width="40" height="46" fill="url(#gl-${id})"/></g><path d="${SHIELD_IN}" fill="none" stroke="${INK}" stroke-width="1.1"/></svg>` };
+const tablet = (emb, cls = '') => `<svg class="pin tablet ${cls}" viewBox="0 0 40 46"><path d="${TABLET}" fill="${PAR}" stroke="${INK}" stroke-width="2.6"/><path d="${TABLET_IN}" fill="none" stroke="${INK}" stroke-width=".9" opacity=".7"/>${EMB[emb] || EMB.cave}</svg>`;
+const SEAL = (() => { const n = 16, p = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, r = i % 2 ? 12.2 : 13.6; p.push([16 + r * Math.cos(a), 16 + r * Math.sin(a)]) } return 'M' + p.map(q => q.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z' })();
+const seal = (txt, size = 17) => `<svg class="pin seal" viewBox="0 0 32 32"><path d="${SEAL}" fill="#8c1d12" stroke="#4e0c06" stroke-width="1.2" stroke-linejoin="round"/><circle cx="16" cy="16" r="9.2" fill="none" stroke="#c2523f" stroke-width="1.1" opacity=".8"/><text x="16" y="${16 + size * .36}" text-anchor="middle" font-size="${size}" fill="#f2cfb2" font-family="IM Fell English, Georgia, serif">${txt}</text></svg>`;
+const ICON = {
+ town: id => HER[id] ? `<img class="pin crestimg" src="pin-${id}.webp" alt="">` : crest(id),
+ locked: id => HER[id] ? `<img class="pin crestimg faded" src="pin-${id}.webp" alt="">` : crest(id, true),
+ site: id => tablet(SITE_EMB(id)),
+ heard: seal('?'),
+ hidden: `<svg class="pin tablet ghost" viewBox="0 0 40 46"><path d="${TABLET}" fill="rgba(236,217,168,.35)" stroke="${INK}" stroke-width="2" stroke-dasharray="4 3"/><text x="20" y="32" text-anchor="middle" font-size="11" fill="${INK}" font-family="IM Fell English SC, Georgia, serif">DM</text></svg>`,
+ party: `<svg class="pin party" viewBox="0 0 40 52"><circle cx="20" cy="26" r="15" fill="none" stroke="#9b1c12" stroke-width="2" opacity=".6"><animate attributeName="r" values="12;19;12" dur="2.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".7;0;.7" dur="2.6s" repeatCount="indefinite"/></circle><path d="M20 3l12 23-12 23L8 26z" fill="#9b1c12" stroke="${PAR}" stroke-width="2.4" stroke-linejoin="round"/><path d="M20 3l12 23-12 23L8 26z" fill="none" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/><path d="M20 10v32" stroke="#d76a52" stroke-width="1" opacity=".8"/></svg>`,
+ tavern: tablet('tankard'),
+ stones: `<svg class="pin tablet stonesmk" viewBox="0 0 40 46"><circle cx="20" cy="26" r="17" fill="rgba(155,28,18,.28)"><animate attributeName="r" values="14;20;14" dur="2.4s" repeatCount="indefinite"/></circle><path d="${TABLET}" fill="${PAR}" stroke="#7a140b" stroke-width="2.6"/><path d="${TABLET_IN}" fill="none" stroke="${INK}" stroke-width=".9" opacity=".7"/>${EMB.stones}</svg>`,
+ sled: tablet('sled', 'small'),
+};
+const QICON = n => `<svg class="pin quest" viewBox="0 0 34 34"><path d="M17 1.5l3.2 10.3L30.5 17l-10.3 3.2L17 32.5l-3.2-12.3L3.5 17l10.3-5.2z" fill="#d6ad55" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.5 7.5l4.5 4.5M26.5 7.5L22 12M7.5 26.5l4.5-4.5M26.5 26.5L22 22" stroke="#d6ad55" stroke-width="1.6" stroke-linecap="round"/><text x="17" y="22.5" text-anchor="middle" font-size="15" fill="${INK}" font-family="IM Fell English, Georgia, serif">!</text>${n > 1 ? `<circle cx="28" cy="6" r="5.6" fill="#8c1d12" stroke="${PAR}" stroke-width="1.2"/><text x="28" y="9.4" text-anchor="middle" font-size="9" fill="#f2cfb2" font-family="Georgia, serif">${n}</text>` : ''}</svg>`;
+const pin = (x, y, html, label, fn) => { const m = L.marker(ll(x, y), { icon: L.divIcon({ className: '', html, iconSize: [0, 0] }) }).addTo(pinLayer); if (fn) m.on('click', e => { L.DomEvent.stopPropagation(e); fn(e) });
+  if (label) L.marker(ll(x, y), { icon: L.divIcon({ className: '', html: `<div class="lbl">${esc(label)}</div>`, iconSize: [0, 0] }), interactive: false }).addTo(pinLayer); return m };
+
+// ---------------- derived data ----------------
+function locations() {
+  const out = [];
+  for (const l of D.locations.concat(DMSITES)) { const o = S.loc[l.id] || {}; out.push({ ...l, ...o, base: l }) }
+  for (const p of S.pins) out.push({ kind: 'site', ...p, custom: true });
+  return out.filter(l => DM || l.state !== 'hidden');
+}
+const quests = () => D.quests.map((q, i) => ({ ...q, ...(S.quests[i] || {}), i }));
+const histFor = l => (l.history || []).concat(S.log.filter(s => (s.locs || []).includes(l.id)).map(s => ({ session: s.session, title: s.title, md: s.md }))).sort((a, b) => a.session - b.session);
+function partyPx() { return S.party || (LOC['dougans-hole'] ? [LOC['dougans-hole'].px[0] + 18, LOC['dougans-hole'].px[1] - 26] : [1060, 1400]) }
+
+// ---------------- roads (traced from the map's red road dots) ----------------
+let RG = null;
+function roadGraph() { if (RG) return RG; const P = D.roadDots || [], adj = P.map(() => []);
+  for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const d = Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]); if (d < 16) { adj[i].push([j, d]); adj[j].push([i, d]) } }
+  return RG = { P, adj } }
+function chaikin(pts, n = 2) { for (let k = 0; k < n; k++) { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const [a, b] = [pts[i], pts[i + 1]]; o.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]) } o.push(pts[pts.length - 1]); pts = o } return pts }
+function roadPath(a, b) {
+  const { P, adj } = roadGraph(), N = P.length, A = N, B = N + 1, near = q => P.map((p, i) => [i, Math.hypot(p[0] - q[0], p[1] - q[1])]).filter(x => x[1] < 36);
+  const ea = near(a), eb = near(b);
+  if (ea.length && eb.length) { const dist = new Float64Array(N + 2).fill(Infinity), prev = new Int32Array(N + 2).fill(-1), done = new Uint8Array(N + 2); dist[A] = 0;
+    const nb = u => u === A ? ea : u < N ? adj[u].concat(eb.filter(e => e[0] === u).map(e => [B, e[1]])) : [];
+    for (;;) { let u = -1; for (let i = 0; i < N + 2; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i; if (u < 0 || u === B) break; done[u] = 1;
+      for (const [v, w] of nb(u)) if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u } }
+    if (dist[B] < Infinity) { const out = [b]; let u = prev[B]; while (u !== A && u >= 0) { out.unshift(P[u]); u = prev[u] } out.unshift(a); return chaikin(out) } }
+  const res = astar(nearest(a[0], a[1], 1), nearest(b[0], b[1], 1), SPD.sled); return res ? chaikin([a, ...res.path.map(h => [h.x, h.y]), b]) : null }
+
+// ---------------- render ----------------
+let pickMode = null, painting = false, selRoute = null; // {type:'add'|'move'|'party', id}
+function applyTerrain() { const T = S.terrain || {}; for (const [k, h] of HX) h.t = T[k] || h.t0 }
+function render() {
+  applyTerrain(); pinLayer.clearLayers(); tradeLayer.clearLayers(); if (painting) drawPaint();
+  const locs = locations(); LOC = Object.fromEntries(locs.map(l => [l.id, l]));
+  for (const l of locs) {
+    const [x, y] = l.px;
+    const ic = l.state === 'hidden' ? ICON.hidden : l.state === 'locked' ? ICON.locked(l.id) : l.state === 'heard' ? ICON.heard : l.kind === 'town' ? ICON.town(l.id) : ICON.site(l.id);
+    pin(x, y, ic, l.kind === 'town' || l.state === 'heard' || l.state === 'hidden' ? (l.state === 'hidden' ? l.name : null) : l.name, () => { if (routing) return pickRoute(x, y, l); openLoc(l.id) });
+  }
+  const pp = partyPx(); pin(pp[0], pp[1], ICON.party, null, () => openText('The party', DM ? 'Use Settings → Move party, or commit a route, to move this marker.' : 'The party is here.'));
+  for (const [id, h] of Object.entries(S.hag)) { if (!LOC[id]) continue; const [x, y] = LOC[id].px; pin(x + (id === 'targos' ? -30 : 0), y - 48, ICON.tavern, null, () => openVentures(id === 'targos' ? 1 : 0)); }
+  const byLoc = {}; quests().filter(q => q.open).forEach(q => { if (q.at && LOC[q.at]) (byLoc[q.at] = byLoc[q.at] || []).push(q) });
+  if (LOC['twenty-stones']) byLoc['twenty-stones'] = byLoc['twenty-stones'] || [];
+  for (const [id, qs] of Object.entries(byLoc)) { const [x, y] = LOC[id].px, stones = id === 'twenty-stones';
+    const openQ = () => { if (stones) { openText('Twenty Stones of Thruun', '', stonesHTML() + (qs.length ? qs.map(qHTML).join('') : '')); bindStones(openQ) } else openText(`Quests · ${LOC[id].name}`, '', qs.map(qHTML).join('')) };
+    pin(x + 22, y - 22, QICON(qs.length + (stones ? 1 : 0)), null, openQ); }
+  S.routes.forEach((r, i) => { if (!LOC[r.a] || !LOC[r.b] || (!DM && r.status === 'hidden')) return;
+    const pts = roadPath(LOC[r.a].px, LOC[r.b].px); if (!pts) return;
+    const open = () => { selRoute = i; render(); openText(r.name, r.text + (r.status !== 'active' ? ` (${r.status})` : '')) };
+    if (selRoute === i) { const lls = pts.map(p => ll(p[0], p[1])), col = r.status === 'disrupted' ? '#9b1c12' : '#c58a1f';
+      L.polyline(lls, { color: '#fbf7ec', weight: 12, opacity: .7, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(tradeLayer);
+      L.polyline(lls, { color: col, weight: 5, opacity: .9, dashArray: r.status === 'proposed' ? '2 10' : null, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(tradeLayer) }
+    const mid = pts[Math.floor(pts.length / 2)]; pin(mid[0], mid[1], ICON.sled, null, open); });
+  drawTime(); drawWx();
+}
+
+// ---------------- travel ----------------
+const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+const SPD = { sled: { r: 3, w: 1, m: .5 }, snow: { r: 1.5, w: .5, m: .25 }, foot: { r: 1.5, w: .25, m: .125 } };
+const nearest = (x, y, roadFirst) => { let best = null, bd = 1e18, rb = null, rd = 1e18; for (const h of HX.values()) { if (h.t === 'v' || h.t === 'x') continue; const d = (h.x - x) ** 2 + (h.y - y) ** 2; if (d < bd) { bd = d; best = h } if (h.t === 'r' && d < rd) { rd = d; rb = h } } return roadFirst && rb && rd < (R * 1.3) ** 2 ? rb : best };
+function astar(a, b, sp0) {
+  const sp = { ...sp0, r: sp0.r * (S.travel.roadCal || 1) };
+  const key = h => h.q + ',' + h.r, g = new Map([[key(a), 0]]), prev = new Map(), open = [[0, a]];
+  const hd = (u, v) => (Math.abs(u.q - v.q) + Math.abs(u.q + u.r - v.q - v.r) + Math.abs(u.r - v.r)) / 2;
+  while (open.length) { open.sort((p, q) => p[0] - q[0]); const [, u] = open.shift(); if (u === b) break;
+    for (const [dq, dr] of DIRS) { const v = HX.get((u.q + dq) + ',' + (u.r + dr)); if (!v || !sp[v.t]) continue;
+      const c = g.get(key(u)) + 1.5 / sp[u.t] + 1.5 / sp[v.t]; if (c < (g.get(key(v)) ?? 1e9)) { g.set(key(v), c); prev.set(key(v), u); open.push([c + hd(v, b) * 3 / sp.r, v]) } } }
+  if (!g.has(key(b))) return null; const p = [b]; while (p[0] !== a) p.unshift(prev.get(key(p[0]))); return { path: p, hours: g.get(key(b)) } }
+function legHours(a, b) { const dist = { [a]: 0 }, seen = new Set(); for (;;) { let u = null; for (const k in dist) if (!seen.has(k) && (u === null || dist[k] < dist[u])) u = k; if (u === null) break; seen.add(u); if (u === b) return dist[b];
+  for (const e of D.legs) { const v = e.a === u ? e.b : e.b === u ? e.a : null; if (v && dist[u] + e.h < (dist[v] ?? 1e9)) dist[v] = dist[u] + e.h } } return null }
+function pSuccess(dc) { const t = S.travel, need = dc - t.nav, p = Math.min(1, Math.max(0, (21 - need) / 20)); return t.goggles ? p : p * p }
+function weatherSegments() { const w = S.weather, segs = [{ id: w.id, h: w.left / 60 }]; if (DM || w.showFc) for (const f of w.fc) segs.push({ id: f.id, h: f.min / 60 }); return segs }
+function simulate(base) { // hours to cover `base` clear-weather hours
+  let need = base, t = 0; const segs = weatherSegments(); const seen = [];
+  for (const s of segs) { let p = S.travel.usePace ? S.travel.pace[s.id] : 1; if (NAV[s.id]) p *= pSuccess(NAV[s.id]); if (p < 1 || NAV[s.id]) seen.push(s.id);
+    if (need <= s.h * p) return { t: t + need / p, seen }; need -= s.h * p; t += s.h; }
+  return { t: t + need, seen, partial: true };
+}
+let routing = false, A = null, B = null, mode = 'sled', lastTrip = null;
+const tripEl = $('#trip');
+$('#bRoute').onclick = () => { routing = !routing; $('#bRoute').classList.toggle('on', routing); A = B = null; hexLayer.clearLayers(); routeLayer.clearLayers();
+  tripEl.style.display = routing ? 'block' : 'none'; document.body.classList.toggle('routing', routing); tripEl.innerHTML = routing ? '<h3 class="fell">Plan a route</h3><div class="muted">Tap a starting point on the map, then a destination.</div>' : '' };
+map.on('click', e => { const x = e.latlng.lng, y = H - e.latlng.lat; if (painting) return paintAt(x, y); if (pickMode) return handlePick(x, y); if (selRoute !== null && !routing) { selRoute = null; render() } if (routing) pickRoute(x, y, null) });
+function pickRoute(x, y, loc) { const pt = { x, y, loc }; if (!A || B) { A = pt; B = null; hexLayer.clearLayers(); routeLayer.clearLayers();
+  L.circleMarker(ll(x, y), { radius: 7, color: '#3d160c', fillColor: '#6f8f3a', fillOpacity: 1, weight: 2 }).addTo(routeLayer);
+  tripEl.innerHTML = `<h3 class="fell">From ${esc(loc ? loc.name : 'here')}</h3><div class="muted">Now tap a destination.</div>`; return } B = pt; compute(true) }
+function compute(fit) {
+  hexLayer.clearLayers(); routeLayer.clearLayers();
+  const sp = SPD[mode], a = nearest(A.x, A.y, !!A.loc), b = nearest(B.x, B.y, !!B.loc), res = astar(a, b, sp);
+  if (!res) { tripEl.innerHTML = '<h3 class="fell">No route</h3><div class="muted">Water blocks the way on this map.</div>'; return }
+  const col = { r: '#6f8f3a', w: '#d2a53a', m: '#a8432c' }, seg = { r: 0, w: 0, m: 0 };
+  res.path.forEach((h, i) => { if (i) seg[h.t] += 3; L.polygon([0, 60, 120, 180, 240, 300].map(d => ll(h.x + R * Math.cos(d * Math.PI / 180), h.y + R * Math.sin(d * Math.PI / 180))), { color: '#3d160c', weight: 1, fillColor: col[h.t], fillOpacity: .38, interactive: false }).addTo(hexLayer) });
+  const rl = L.polyline(res.path.map(h => ll(h.x, h.y)), { color: '#3d160c', weight: 2.5, dashArray: '2 7', lineCap: 'round' }).addTo(routeLayer);
+  [A, B].forEach((p, i) => L.circleMarker(ll(p.x, p.y), { radius: 7, color: '#3d160c', fillColor: i ? '#9b1c12' : '#6f8f3a', fillOpacity: 1, weight: 2 }).addTo(routeLayer));
+  if (fit) map.fitBounds(rl.getBounds(), innerWidth < 600 ? { paddingTopLeft: [30, 90], paddingBottomRight: [30, innerHeight * .55] } : { paddingTopLeft: [60, 80], paddingBottomRight: [500, 90], maxZoom: 0 });
+  let base = res.hours, src = 'hex grid';
+  if (A.loc && B.loc && A.loc.kind === 'town' && B.loc.kind === 'town') { const lh = legHours(A.loc.id, B.loc.id); if (lh != null) { base = mode === 'sled' ? lh / 2 : lh; src = 'module road times' } }
+  const miles = seg.r + seg.w + seg.m, mtnH = seg.m / sp.m, hpd = S.travel.hpd, sim = simulate(base), adj = sim.t;
+  const days = Math.ceil(adj / hpd), clockH = adj + (days - 1) * (24 - hpd) + (S.travel.dogRests && mode === 'sled' ? Math.max(0, Math.ceil(adj) - 1) : 0);
+  lastTrip = { adj, clockH, to: B };
+  const wxLine = sim.seen.length ? `<p style="margin:8px 0 0">With the ${DM || S.weather.showFc ? 'forecast' : 'current'} weather (${[...new Set(sim.seen)].map(i => esc(WX[i].n)).join(', ')}): about <b>${fmtH(adj)}</b>.${sim.seen.some(i => NAV[i]) ? ` Navigator rolls Survival each hour (+${S.travel.nav}${S.travel.goggles ? ', goggles' : ', no goggles: disadvantage'}).` : ''}</p>` : '';
+  tripEl.innerHTML = `<h3 class="fell">${esc(A.loc ? A.loc.name : 'Here')} → ${esc(B.loc ? B.loc.name : 'there')}</h3>
+   <div class="modes">${[['sled', 'Dogsled'], ['snow', 'Snowshoes'], ['foot', 'On foot']].map(([k, t]) => `<button data-m="${k}" class="${k === mode ? 'on' : ''}">${t}</button>`).join('')}</div>
+   <div class="big">${fmtH(base)}</div><div class="muted">in clear conditions · ${miles} miles · ${Math.ceil(base / hpd)} travel day${Math.ceil(base / hpd) > 1 ? 's' : ''} at ${hpd} h a day · ${src}</div>
+   <div class="tbar">${['r', 'w', 'm'].map(t => seg[t] ? `<span style="flex:${seg[t]};background:${col[t]}"></span>` : '').join('')}</div>
+   <div class="muted">Road ${seg.r} mi · Tundra ${seg.w} mi · Mountain ${seg.m} mi</div>${wxLine}
+   ${mtnH ? `<p class="muted" style="margin:6px 0 0">${Math.ceil(mtnH)} mountain hours: DC 15 Wisdom (Survival) each hour; a failure costs an extra hour, failing by 5 or more starts an avalanche.</p>` : ''}
+   <p class="muted" style="margin:6px 0 0">Anyone walking sets the pace for the whole party.</p>
+   ${DM ? `<div class="btns"><button id="commit">Commit travel: advance ${fmtH(clockH)} and move the party</button></div>` : ''}`;
+  tripEl.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; compute(false) });
+  if (DM) $('#commit').onclick = () => { const before = clone(S); advance(Math.round(lastTrip.clockH * 60)); S.party = [lastTrip.to.x, lastTrip.to.y]; changed(); $('#bRoute').click();
+    toast(`Advanced ${fmtH(lastTrip.clockH)}. <button id="undo">Undo</button>`, 15000); const u = $('#undo'); if (u) u.onclick = () => { S = before; changed(); hideToast() } };
+}
+
+// ---------------- drawer ----------------
+const drawer = $('#drawer');
+const close = () => { drawer.classList.remove('open'); if (selRoute !== null) { selRoute = null; render() } };
+function openText(title, txt, html = '') { drawer.innerHTML = `<button class="x" aria-label="Close">✕</button><h2 class="fell">${esc(title)}</h2>${txt ? `<p>${esc(txt)}</p>` : ''}${html}`; drawer.querySelector('.x').onclick = close; drawer.classList.add('open'); drawer.scrollTop = 0; return drawer }
+const qHTML = q => `<div class="entry"><h4>${esc(short(q.title))}</h4><div class="row">${q.tags.filter(t => !(q.open === false && t.includes('Active'))).map(t => `<span class="chip">${esc(t)}</span>`).join(' ')}${q.open === false ? ' <span class="chip">✅ Closed</span>' : ''}</div><p>${md(q.md)}</p></div>`;
+const POP = { 'bryn-shander': 1200, targos: 1000, easthaven: 750, termalaine: 600, 'caer-konig': 150, bremen: 150, 'good-mead': 100, lonelywood: 100, 'caer-dineval': 100, 'dougans-hole': 50 };
+function townHead(l) { const pop = l.pop || (POP[l.id] ? 'About ' + POP[l.id].toLocaleString() : '');
+  return `<div class="townhead">${HER[l.id] ? `<img src="crest-${l.id}.webp" alt="Crest of ${esc(l.name)}">` : ''}<div><div class="muted">Town</div><h2 class="fell">${esc(l.name)}</h2>
+   <dl class="facts">${pop ? `<dt>Population</dt><dd>${esc(pop)}</dd>` : ''}<dt>Speaker</dt><dd>${esc(l.speaker || 'Unknown to the party')}</dd>${l.state === 'locked' ? '<dt>Status</dt><dd>Not yet visited</dd>' : ''}</dl></div></div>` }
+function openLoc(id) {
+  const l = LOC[id]; if (!l) return;
+  const dmTab = ['DM', () => `<div class="dmnote"><div class="f"><label>State</label><select id="lState">${['visited', 'heard', 'locked', 'hidden'].map(s => `<option ${s === l.state ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+     <div class="f"><label>Name</label><input id="lName" value="${esc(l.name)}"></div>
+     <div class="f"><label>Speaker (players see this)</label><input id="lSpk" value="${esc(l.speaker || '')}"></div>
+     ${l.kind === 'town' ? `<div class="f"><label>Population (players see this; blank = module figure)</label><input id="lPop" value="${esc(l.pop || '')}" placeholder="${POP[l.id] ? 'About ' + POP[l.id].toLocaleString() : ''}"></div>` : ''}
+     <div class="f"><label>What the party has heard (for "heard" pins)</label><textarea id="lHeard" style="min-height:70px">${esc(l.heard || '')}</textarea></div>
+     <div class="f"><label>DM notes (never shown to players)</label><textarea id="lNotes" style="min-height:90px">${esc(l.notes || '')}</textarea></div>
+     <div class="btns"><button id="lSave">Save</button><button id="lMove">Move pin</button>${l.custom ? '<button id="lDel">Remove pin</button>' : ''}</div></div>`];
+  if (!DM && l.state === 'locked') { drawer.innerHTML = `<button class="x" aria-label="Close">✕</button>${townHead(l)}`; drawer.querySelector('.x').onclick = close; drawer.classList.add('open'); drawer.scrollTop = 0; return }
+  if (!DM && l.state === 'heard') return openText(l.name, '', `<span class="chip" style="color:#8c1d12;border-color:#9b1c12">Heard of, not visited</span><p>${esc(l.heard || '')}</p>`);
+  const qs = quests().filter(q => q.at === id);
+  const tabs = [['Overview', () => `${l.state !== 'visited' ? `<span class="chip">${esc(l.state)}</span>` : ''}${l.speaker && l.kind !== 'town' ? `<div class="entry"><h4>Speaker</h4><p>${esc(l.speaker)}</p></div>` : ''}<div class="entry"><p>${md(l.summary || l.heard || '')}</p><div class="row">${(l.sessions || []).map(s => `<span class="chip">S${s}</span>`).join(' ')}</div></div>`]];
+  if (l.townMap) tabs.push(['Map', () => `<div class="entry"><a href="#" class="tm" aria-label="Open full-size map"><img src="${esc(l.townMap)}" alt="Map of ${esc(l.name)}" style="width:100%;border-radius:10px;display:block"></a><p class="muted" style="margin-top:6px">Tap the map to view it full screen.</p></div>`]);
+  if (l.places && l.places.length) tabs.push(['Places', () => l.places.map(p => `<div class="entry"><h4>${esc(p.name)}</h4><p>${md(p.md)}</p></div>`).join('')]);
+  if (l.npcs && l.npcs.length) tabs.push(['People', () => l.npcs.map(p => `<div class="entry"><h4>${esc(p.header)}</h4><p>${md(p.md)}</p></div>`).join('')]);
+  const hist = histFor(l); if (hist.length) tabs.push(['Our story', () => hist.slice().reverse().map(s => `<div class="entry"><h4>Session ${s.session}: ${esc(s.title)}</h4><p>${md(s.md)}</p></div>`).join('')]);
+  if (qs.length) tabs.push(['Quests', () => qs.map(qHTML).join('')]);
+  if (DM) tabs.push(dmTab);
+  drawer.innerHTML = `<button class="x" aria-label="Close">✕</button>${l.kind === 'town' ? townHead(l) : `<div class="muted">Location</div><h2 class="fell">${esc(l.name)}</h2>`}<div class="tabs">${tabs.map((t, i) => `<button data-i="${i}" class="${i ? '' : 'on'}">${t[0]}</button>`).join('')}</div><div id="tb"></div>`;
+  const tb = drawer.querySelector('#tb'), show = i => { tb.innerHTML = tabs[i][1](); drawer.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', +b.dataset.i === i));
+    const tm = tb.querySelector('.tm'); if (tm) tm.onclick = e => { e.preventDefault(); openViewer(l.townMap, l.name) };
+    if (DM && tabs[i][0] === 'DM') { $('#lSave').onclick = () => { const o = { state: $('#lState').value, name: $('#lName').value, speaker: $('#lSpk').value, ...($('#lPop') ? { pop: $('#lPop').value.trim() } : {}), heard: $('#lHeard').value, notes: $('#lNotes').value };
+        if (l.custom) Object.assign(S.pins.find(p => p.id === id), o); else S.loc[id] = { ...(S.loc[id] || {}), ...o }; changed(); toast('Saved') };
+      $('#lMove').onclick = () => { pickMode = { type: 'move', id }; close(); toast('Tap the map where this pin belongs', 6000) };
+      const del = $('#lDel'); if (del) del.onclick = () => { if (del.dataset.c) { S.pins = S.pins.filter(p => p.id !== id); changed(); close() } else { del.dataset.c = 1; del.textContent = 'Tap again to remove' } }; } };
+  drawer.querySelectorAll('[data-i]').forEach(b => b.onclick = () => show(+b.dataset.i)); drawer.querySelector('.x').onclick = close; show(0); drawer.classList.add('open'); drawer.scrollTop = 0;
+}
+function openViewer(src, name) { const v = $('#viewer'); v.innerHTML = `<button class="x" aria-label="Close map" style="position:fixed;top:12px;right:12px;z-index:3">✕</button><img src="${esc(src)}" alt="Map of ${esc(name)}" style="width:100%;max-width:1400px;display:block;margin:0 auto">`; v.style.display = 'block'; const im = v.querySelector('img'); im.style.cursor = 'zoom-in'; im.onclick = () => { const z = im.style.maxWidth === 'none'; im.style.maxWidth = z ? '1400px' : 'none'; im.style.width = z ? '100%' : 'auto'; im.style.cursor = z ? 'zoom-in' : 'zoom-out' }; v.querySelector('.x').onclick = () => { v.style.display = 'none' } }
+function hagHTML(id) { const h = S.hag[id], d = h.ms.filter(m => m[1]).length, p = Math.round(d / h.ms.length * 100);
+  return `<div class="prog"><i style="width:${p}%"></i></div><div class="muted">${p}% · ${d} of ${h.ms.length} milestones</div><ul class="ms">${h.ms.map((m, i) => DM ? `<li><label class="chk"><input type="checkbox" data-ms="${i}" ${m[1] ? 'checked' : ''}> ${esc(m[0])}</label></li>` : `<li class="${m[1] ? 'done' : ''}">${m[1] ? '✔' : '○'} ${esc(m[0])}</li>`).join('')}</ul>${DM ? '<div class="f"><input id="msNew" placeholder="Add a milestone"></div><div class="btns"><button id="msAdd">Add milestone</button></div>' : ''}` }
+function openHag(id) { openText(S.hag[id].name, '', hagHTML(id));
+  if (DM) { drawer.querySelectorAll('[data-ms]').forEach(c => c.onchange = () => { S.hag[id].ms[+c.dataset.ms][1] = c.checked ? 1 : 0; changed(); openHag(id) });
+    $('#msAdd').onclick = () => { const v = $('#msNew').value.trim(); if (v) { S.hag[id].ms.push([v, 0]); changed(); openHag(id) } } } }
+// ---------------- ventures: visual build tracker ----------------
+// Painted, ink-and-wash scenes in the style of the Dale's module art. Each scene reads the Hag & Hound
+// milestones by name: a finished stage is painted in, the stage under way shows scaffolding, workers and an
+// amber chalk outline, and later stages are a faint blueprint.
+const VZ = {
+  rocks: [['site', /site cleared/i, 'Site cleared'], ['housing', /housing/i, 'Crew housing'], ['cellar', /cellar/i, 'Cellars'], ['frame', /frame/i, 'Frames'], ['walls', /walls up|walls and roof/i, 'Walls'], ['roof', /roof/i, 'Roof'],
+    ['brew', /brew hall|brewhouse/i, 'Brew hall vats'], ['stores', /dry stores|granary/i, 'Dry stores'], ['sled', /sled yard|kennel/i, 'Sled yard and kennels'], ['yard', /loading|depot/i, 'Loading yard and shipping depot'], ['kitchen', /kitchen/i, 'Kitchen'], ['hall', /tavern hall/i, 'Tavern hall'], ['soft', /soft opening/i, 'Soft opening'], ['rooms', /guest rooms/i, 'Guest rooms'], ['grand', /grand opening/i, 'Grand opening']],
+  wall: [['ditch', /trench/i, 'Trenches dug, stone delivered'], ['north', /low stone wall/i, 'Low stone wall and timber gates'], ['gate', /gatehouse/i, 'Stone gatehouses'], ['towers', /towers/i, 'Towers']],
+  water: [['rubble', /rubble|ceiling/i, 'Rubble cleared, ceiling shored'], ['hall', /hall|bar/i, 'Hall, bar and kitchen'], ['rooms', /rooms/i, 'Rooms upstairs'], ['open', /reopen/i, 'Reopened as On the Water']]
+};
+function vzState(id, list) {
+  const ms = (S.hag[id] || { ms: [] }).ms, st = {}; let next = null, nextKey = null;
+  for (const [k, re, label] of list) { const hit = ms.filter(m => re.test(m[0])); const done = hit.length > 0 && hit.every(m => m[1]);
+    st[k] = done ? 'done' : next === null ? (next = label, nextKey = k, 'next') : 'plan'; }
+  return { st, next, nextKey };
+}
+
+// ---- shared paint box: filters, gradients and patterns (one hidden svg per panel) ----
+const VZDEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+ <filter id="vzInk" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency=".06" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="1.8"/></filter>
+ <filter id="vzWash" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="11" result="n"/><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -.55 .32" result="g"/><feComposite in="g" in2="SourceGraphic" operator="in" result="gr"/><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="2"/><feDisplacementMap in="SourceGraphic" scale="2.2" result="d"/><feBlend in="gr" in2="d" mode="multiply"/></filter>
+ <filter id="vzGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>
+ <filter id="vzSoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter>
+ <filter id="vzBlur9" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="9"/></filter>
+ <linearGradient id="vzSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151d33"/><stop offset=".45" stop-color="#33476a"/><stop offset=".78" stop-color="#7f96b2"/><stop offset="1" stop-color="#b9c8d8"/></linearGradient>
+ <linearGradient id="vzSnow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7fb"/><stop offset="1" stop-color="#c3d1df"/></linearGradient>
+ <linearGradient id="vzIce" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfdeea"/><stop offset="1" stop-color="#9db4c8"/></linearGradient>
+ <linearGradient id="vzEarth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a4a3c"/><stop offset=".12" stop-color="#6f5a44"/><stop offset="1" stop-color="#3e3024"/></linearGradient>
+ <linearGradient id="vzAur" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6fe3b4" stop-opacity="0"/><stop offset=".35" stop-color="#6fe3b4" stop-opacity=".55"/><stop offset=".7" stop-color="#7fb8e8" stop-opacity=".35"/><stop offset="1" stop-color="#7fb8e8" stop-opacity="0"/></linearGradient>
+ <linearGradient id="vzCopper" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7a3f1c"/><stop offset=".45" stop-color="#d8894a"/><stop offset="1" stop-color="#6a3414"/></linearGradient>
+ <radialGradient id="vzLamp"><stop offset="0" stop-color="#fff2b8"/><stop offset=".45" stop-color="#f6c35a"/><stop offset="1" stop-color="#c9772a"/></radialGradient>
+ <radialGradient id="vzSpill"><stop offset="0" stop-color="#ffcf73" stop-opacity=".75"/><stop offset="1" stop-color="#ffcf73" stop-opacity="0"/></radialGradient>
+ <radialGradient id="vzFire"><stop offset="0" stop-color="#fff0b0"/><stop offset=".4" stop-color="#ff9a3c"/><stop offset="1" stop-color="#b8321a" stop-opacity="0"/></radialGradient>
+ <pattern id="vzStone" width="18" height="10" patternUnits="userSpaceOnUse"><rect width="18" height="10" fill="#8f8a80"/><path d="M0 .5h18M0 5.5h18M4.5 0v5M13.5 5v5" stroke="#4d4840" stroke-width=".9"/><path d="M1 1.5h3M6 1.6h6M10 6.6h3" stroke="#b8b2a6" stroke-width=".7"/></pattern>
+ <pattern id="vzStoneS" width="18" height="10" patternUnits="userSpaceOnUse" patternTransform="skewY(-6)"><rect width="18" height="10" fill="#7a756c"/><path d="M0 .5h18M0 5.5h18M4.5 0v5M13.5 5v5" stroke="#3f3a33" stroke-width=".9"/></pattern>
+ <pattern id="vzShingle" width="10" height="7" patternUnits="userSpaceOnUse" patternTransform="skewY(-4)"><rect width="10" height="7" fill="#5c4330"/><path d="M0 6.5q2.5-3 5 0q2.5-3 5 0" fill="none" stroke="#2f2016" stroke-width=".8"/></pattern>
+ <pattern id="vzPlank" width="7" height="40" patternUnits="userSpaceOnUse"><rect width="7" height="40" fill="#6d4c31"/><path d="M.5 0v40" stroke="#3a2617" stroke-width=".8"/><path d="M3 6v6M5 22v5" stroke="#8a6646" stroke-width=".6"/></pattern>
+ <pattern id="vzHatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v4" stroke="#24304a" stroke-width="1" opacity=".55"/></pattern>
+ <pattern id="vzDaub" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="30" height="30" fill="#e6d8b8"/><path d="M3 8q4-2 8 0M17 21q4-2 7 0M20 6q3 1 5 0" stroke="#c9b48c" stroke-width=".8" fill="none"/></pattern>
+ <pattern id="vzParch" width="200" height="200" patternUnits="userSpaceOnUse"><rect width="200" height="200" fill="#efe3c4"/><rect width="200" height="200" fill="#8a6a3a" filter="url(#vzWash)" opacity=".14"/></pattern>
+</defs></svg>`;
+
+// tiny deterministic random so stars and stakes don't jump on redraw
+const vzRnd = s => () => (s = (s * 9301 + 49297) % 233280) / 233280;
+const VZFONT = 'font-family="IM Fell English, Georgia, serif"';
+const vzStars = (n, w, h, seed) => { const r = vzRnd(seed); return Array.from({ length: n }, () => `<circle cx="${(r() * w).toFixed(1)}" cy="${(r() * h).toFixed(1)}" r="${(r() * .9 + .3).toFixed(2)}" fill="#fff" opacity="${(r() * .6 + .3).toFixed(2)}"/>`).join('') };
+const vzSmoke = (x, y, s = 1) => `<g opacity=".7"><path class="smoke" d="M${x} ${y}c-6-8 6-12 0-20s6-12 0-22" fill="none" stroke="#c9d3df" stroke-width="${4 * s}" stroke-linecap="round" filter="url(#vzSoft)"/><path class="smoke s2" d="M${x + 2} ${y - 6}c-5-7 5-11 0-18" fill="none" stroke="#e6ecf2" stroke-width="${2.5 * s}" stroke-linecap="round" filter="url(#vzSoft)"/></g>`;
+const vzWorker = (x, y, f = 1, tool = 'pick') => `<g transform="translate(${x} ${y}) scale(${f} 1)" fill="#1d1712"><circle cx="0" cy="-13" r="2.4"/><path d="M-3 -10h6l1 7h-2l-.5 6h-1.4l-.6-5-.6 5h-1.4l-.5-6h-2z"/>${tool === 'pick' ? '<path d="M3-8l6-7M6.5-16l5 3" stroke="#1d1712" stroke-width="1.2"/>' : tool === 'log' ? '<path d="M-6-12h14" stroke="#5b3d22" stroke-width="2.6" stroke-linecap="round"/>' : '<path d="M3-7l5 6" stroke="#1d1712" stroke-width="1.2"/>'}</g>`;
+const vzPatron = (x, y, c = '#3a2a1e') => `<g transform="translate(${x} ${y})" fill="${c}"><circle cx="0" cy="-13" r="2.3"/><path d="M-3.4-10.5h6.8l1.6 10.5h-10z"/></g>`;
+const vzLantern = (x, y) => `<circle cx="${x}" cy="${y}" r="9" fill="url(#vzSpill)"/><rect x="${x - 2}" y="${y - 3}" width="4" height="6" rx="1" fill="url(#vzLamp)" stroke="#2a1d12" stroke-width=".7"/>`;
+const vzSled = (x, y, f = 1) => `<g transform="translate(${x} ${y}) scale(${f} 1)"><path d="M-30 0h22l3-4" fill="none" stroke="#2a1d12" stroke-width="1.4"/><rect x="-28" y="-7" width="16" height="6" fill="#7a5a3a" stroke="#2a1d12" stroke-width=".7"/>${[0, 9, 18].map(d => `<g transform="translate(${d} 0)"><path d="M0-4c2-2 6-2 8 0l1 4h-1.5l-.5-2h-5l-.8 2H0z" fill="#3a3530"/><path d="M8-5l2-1.5" stroke="#3a3530" stroke-width="1.4"/></g>`).join('')}<path d="M-8-3h28" stroke="#2a1d12" stroke-width=".6"/></g>`;
+const vzScaffold = (x1, x2, yb, yt) => { const poles = []; for (let x = x1; x <= x2 + .1; x += (x2 - x1) / Math.max(1, Math.round((x2 - x1) / 30))) poles.push(x);
+  const levels = []; for (let y = yb - 22; y > yt; y -= 22) levels.push(y);
+  return `<g stroke="#6b4a2c" stroke-linecap="round" filter="url(#vzInk)">${poles.map(x => `<path d="M${x} ${yb}V${yt - 6}" stroke-width="2"/>`).join('')}
+   ${levels.map(y => `<path d="M${x1 - 4} ${y}H${x2 + 4}" stroke-width="3.2" stroke="#7d5a37"/><path d="M${x1 - 4} ${y + 1.6}H${x2 + 4}" stroke-width=".6" stroke="#3a2617"/>`).join('')}
+   ${poles.slice(1).map((x, i) => `<path d="M${poles[i]} ${yb}L${x} ${Math.max(yt, yb - 44)}" stroke-width="1"/>`).join('')}</g>
+   <g stroke="#4a331f" stroke-width="1.1"><path d="M${x2 + 10} ${yb}L${x2 + 2} ${yb - 46}M${x2 + 16} ${yb}L${x2 + 8} ${yb - 46}"/>${[8, 16, 24, 32, 40].map(d => `<path d="M${x2 + 10 - d * .17} ${yb - d}h6"/>`).join('')}</g>` };
+
+// ---- On the Rocks: the inn on the Uphill Climb, painted at dusk in 3/4 view ----
+function vzRocks(st, nextKey) {
+  const D = k => st[k] === 'done', cls = k => st[k] === 'done' ? 'vzp' : st[k] === 'next' ? 'vzp vz-next' : 'vzp vz-plan';
+  // geometry: front gable face, side wall receding right
+  const yb = x => 232 - (x - 255) * 10 / 95, ym = x => 198 - (x - 255) * 8 / 95, yt = x => 164 - (x - 255) * 6 / 95;
+  const sideWin = (x, y0, h) => `<path d="M${x} ${y0 - (x - 255) * 8 / 95}l12 -1.3v${h}l-12 1.3z"`;
+  const winGlow = (pts, lit) => `${pts}${lit ? ' fill="url(#vzLamp)"' : ' fill="#2b3346"'} stroke="#24180f" stroke-width="1.1"/>`;
+  const front = `M160 232H255V164L207.5 118 160 164Z`, side = `M255 232L350 222V158L255 164Z`;
+  const roof = `M204 112L302 104L360 154L262 162Z`, gable = `M152 168L207.5 113L262 162`;
+  const sce = [];
+  sce.push(`<rect width="480" height="320" fill="url(#vzSky)"/>${vzStars(70, 480, 140, 7)}
+   <path d="M-10 70C80 40 160 95 250 58S400 30 490 60" fill="none" stroke="url(#vzAur)" stroke-width="20" filter="url(#vzBlur9)" opacity=".8"/>
+   <path d="M0 196L40 170 66 182 104 148 132 166 170 138 214 172 250 160 292 128 336 160 372 146 420 170 480 154V220H0Z" fill="#4f6380" opacity=".85" filter="url(#vzInk)"/>
+   <path d="M104 148l-8 10 6-2 4 5 4-7 6 4zM292 128l-9 12 7-3 4 6 5-8 7 3zM372 146l-6 8 5-1 3 4 3-5 5 2z" fill="#dfe8f2" opacity=".9"/>
+   <path d="M0 214L60 196 120 208 200 190 280 204 360 192 480 206V240H0Z" fill="#6f84a0" opacity=".9" filter="url(#vzInk)"/>
+   `);
+  // the hill and the cutaway
+  sce.push(`<path d="M0 262C40 252 80 240 124 234L380 228C420 232 450 246 480 256V320H0Z" fill="url(#vzSnow)" filter="url(#vzWash)"/>
+   <path d="M136 236L372 230L372 304L136 304Z" fill="url(#vzEarth)" stroke="#2a1d12" stroke-width="1.2" filter="url(#vzInk)"/>
+   <path d="M136 236L372 230" stroke="#f4f7fb" stroke-width="4"/>
+   ${Array.from({ length: 26 }, (_, i) => { const r = vzRnd(i + 40); return `<ellipse cx="${(142 + r() * 222).toFixed(1)}" cy="${(250 + r() * 50).toFixed(1)}" rx="${(2 + r() * 4).toFixed(1)}" ry="${(1.5 + r() * 2).toFixed(1)}" fill="#8a7a66" opacity=".7"/>` }).join('')}
+   <path d="M136 304L372 304" stroke="#2a1d12" stroke-width="1.2"/>
+   <path d="M20 300c40-8 90-6 116-2M372 300c40-6 70-4 108-10" stroke="#a9bccf" stroke-width="2" fill="none" opacity=".7"/>
+   <path d="M60 262c30-6 50-8 72-10M390 236c30 4 50 10 80 18" stroke="#9fb3c7" stroke-width="1.2" fill="none" opacity=".8"/>`);
+  // cellar inside the cutaway
+  sce.push(`<g class="${cls('cellar')}"><path d="M176 244Q262 236 340 240V296H176Z" fill="#3a2c20" stroke="#2a1d12" stroke-width="1.2"/>
+   <path d="M176 296V250Q258 228 340 246V296" fill="none" stroke="url(#vzStone)" stroke-width="7"/>
+   <path d="M176 296V250Q258 228 340 246V296" fill="none" stroke="#2a1d12" stroke-width="1"/>
+   <ellipse cx="300" cy="270" rx="22" ry="20" fill="url(#vzCopper)" stroke="#2a1d12" stroke-width="1.2"/><ellipse cx="300" cy="252" rx="18" ry="5" fill="#f2c14e" opacity=".85"/><circle cx="300" cy="262" r="26" fill="url(#vzSpill)" opacity=".5"/>
+   ${[[214, 284], [236, 284], [225, 266]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="10" ry="11" fill="#8a6234" stroke="#2a1d12" stroke-width="1"/><path d="M${x - 10} ${y - 4}h20M${x - 10} ${y + 4}h20" stroke="#3a2617" stroke-width="1"/>`).join('')}
+   <path d="M190 296V246M198 296V246M190 256h8M190 266h8M190 276h8M190 286h8" stroke="#6b4a2c" stroke-width="1.6"/>
+   <text x="258" y="300" ${VZFONT} font-size="8" fill="#e8dcc0" text-anchor="middle" opacity=".85">B4 · the cellar</text></g>`);
+  if (st.cellar === 'next') sce.push(`<g><path d="M200 236q30-8 70 0" stroke="#5a4a3c" stroke-width="6" fill="none"/><circle cx="236" cy="230" r="12" fill="url(#vzFire)"/><path d="M231 236l5-9 5 9" fill="#ffb347"/>${vzWorker(212, 236, 1, 'pick')}${vzWorker(262, 234, -1, 'pick')}</g>`);
+  // crew housing on the lower slope
+  const cot = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0V-14L12 -24 24 -14V0Z" fill="url(#vzDaub)" stroke="#24180f" stroke-width="1"/><path d="M24 0L40-3V-16L24-14Z" fill="#c9b892" stroke="#24180f" stroke-width="1"/><path d="M-2-13L12-26 26-13M12-26L30-28 42-15 26-13" fill="#eef3f8" stroke="#24180f" stroke-width="1" stroke-linejoin="round"/><rect x="8" y="-10" width="6" height="6" fill="${D('housing') ? 'url(#vzLamp)' : '#2b3346'}" stroke="#24180f" stroke-width=".8"/></g>`;
+  sce.push(`<g class="${cls('housing')}">${cot(22, 262, 1)}${cot(78, 250, .9)}</g>${D('housing') ? vzSmoke(38, 232, .8) + vzSmoke(88, 222, .7) : ''}`);
+  if (st.housing === 'next') sce.push(`${vzWorker(66, 258, 1, 'log')}${vzWorker(118, 248, -1, 'log')}`);
+  // rubble before the site is cleared, foundation sill after
+  if (!D('site')) sce.push(`<g filter="url(#vzInk)"><path d="M168 233l14-12 18 6 10 7zM236 232l10-13 16 3 10 10zM296 228l14-15 20 6 6 8z" fill="#4a4038" stroke="#1d1712" stroke-width="1"/><path d="M178 230l46-24M252 230l38-28M196 214l30 18" stroke="#2a1d12" stroke-width="4" stroke-linecap="round"/><path d="M168 233l14-12 10 3M296 228l14-15 8 2" fill="none" stroke="#eef3f8" stroke-width="2"/></g>${st.site === 'next' ? vzWorker(156, 236, 1, 'pick') + vzWorker(214, 236, -1, 'log') : ''}`);
+  sce.push(`<g class="${cls('site')}"><path d="M156 233H256L352 223" fill="none" stroke="url(#vzStone)" stroke-width="7"/><path d="M156 236.5H256L352 226.5" fill="none" stroke="#2a1d12" stroke-width="1"/></g>`);
+  // dry stores: a granary on staddle stones (left), with grain sacks and hop bales
+  sce.push(`<g class="${cls('stores')}"><path d="M86 226h44" stroke="#6e6a62" stroke-width="5"/>${[90, 104, 118, 128].map(x => `<rect x="${x - 2}" y="224" width="4" height="8" fill="#8f8a80" stroke="#24180f" stroke-width=".6"/>`).join('')}<path d="M86 224V200H130V224Z" fill="url(#vzPlank)" stroke="#24180f" stroke-width="1.1"/><path d="M80 202L108 182 136 202Z" fill="#5c4330" stroke="#24180f" stroke-width="1.1"/><path d="M82 200L108 183 134 200" fill="none" stroke="#eef3f8" stroke-width="3"/><path d="M100 224v-16h16v16" fill="#3a2617" stroke="#24180f" stroke-width=".9"/>${[[70, 232], [78, 232], [74, 226]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="4" fill="#c9a86a" stroke="#24180f" stroke-width=".7"/>`).join('')}<rect x="132" y="224" width="9" height="8" fill="#7c8a3a" stroke="#24180f" stroke-width=".7"/></g>`);
+  // sled yard and kennels (far right)
+  sce.push(`<g class="${cls('sled')}">${[0, 1, 2].map(i => `<g transform="translate(${408 + i * 20} ${240 + i * 3})"><path d="M0 0v-8l7-5 7 5v8z" fill="#8a6234" stroke="#24180f" stroke-width=".8"/><path d="M-1-7.5l8-6 8 6" fill="none" stroke="#eef3f8" stroke-width="2"/><path d="M5 0v-4h4v4" fill="#1d1712"/></g>`).join('')}<path d="M404 252h62" stroke="#6b4a2c" stroke-width="1.4" stroke-dasharray="2 2"/></g>`);
+  // loading yard and shipping depot (front of the brewhouse)
+  sce.push(`<g class="${cls('yard')}"><path d="M352 236h44v-12h-44z" fill="url(#vzPlank)" stroke="#24180f" stroke-width=".9"/><path d="M348 224l26-6 26 6" fill="#5c4330" stroke="#24180f" stroke-width=".9"/>${[[356, 244], [366, 244], [361, 236]].map(([x, y]) => `<rect x="${x}" y="${y - 8}" width="9" height="8" fill="#a0784a" stroke="#24180f" stroke-width=".7"/><path d="M${x} ${y - 8}l9 8M${x + 9} ${y - 8}l-9 8" stroke="#5c4330" stroke-width=".5"/>`).join('')}${[[382, 244], [392, 244]].map(([x, y]) => `<ellipse cx="${x}" cy="${y - 5}" rx="4.5" ry="5" fill="#8a6234" stroke="#24180f" stroke-width=".7"/>`).join('')}</g>`);
+  // the house: walls, frame, roof
+  sce.push(`<g class="${cls('walls')}"><path d="${front}" fill="url(#vzDaub)"/><path d="M160 232H255V198H160Z" fill="url(#vzStone)"/><path d="${side}" fill="#cbbb96"/><path d="M255 232L350 222V190L255 198Z" fill="url(#vzStoneS)"/><path d="${side}" fill="url(#vzHatch)" opacity=".5"/><path d="${front}M255 232L350 222V158L255 164" fill="none" stroke="#24180f" stroke-width="1.3"/></g>`);
+  const posts = [160, 192, 223.5, 255].map(x => `M${x} 232V${x === 160 || x === 255 ? 164 : 198 - 34}`).join('') + [287, 318.5, 350].map(x => `M${x} ${yb(x)}V${yt(x)}`).join('');
+  const beams = `M156 198H259M156 164H259M255 198L350 ${ym(350)}M255 164L350 ${yt(350)}M160 164L207.5 118 255 164M207.5 118V164`;
+  const braces = `M160 198L176 164M192 198L176 164M223.5 198L239 164M255 198L239 164M255 198L271 ${yt(271)}M287 ${ym(287)}L303 ${yt(303)}M318.5 ${ym(318.5)}L334 ${yt(334)}M184 164L207.5 140 231 164`;
+  sce.push(`<g class="${cls('frame')}" filter="url(#vzInk)"><path d="${posts}${beams}" fill="none" stroke="#4a2f1a" stroke-width="3.4" stroke-linecap="square"/><path d="${braces}" fill="none" stroke="#4a2f1a" stroke-width="2.2"/>${D('roof') ? '' : `<path d="M207.5 118L302 104${[0, 1, 2, 3].map(i => `M${207.5 + i * 31.5} ${118 - i * 4.7}L${262 + i * 32} ${162 - i * 2.7}`).join('')}" fill="none" stroke="#4a2f1a" stroke-width="2"/>`}</g>`);
+  if (st.frame === 'next' || st.walls === 'next') sce.push(vzScaffold(150, 262, 232, 150) + vzWorker(170, 198, 1, 'log') + vzWorker(232, 164, -1, 'hammer'));
+  // windows and door
+  const fw = [[171, 206], [228, 206]], uw = [[174, 172], [226, 172]];
+  sce.push(`<g class="${cls('hall')}">${fw.map(([x, y]) => `<rect x="${x}" y="${y}" width="15" height="16" ${D('hall') ? 'fill="url(#vzLamp)"' : 'fill="#2b3346"'} stroke="#24180f" stroke-width="1.2"/><path d="M${x + 7.5} ${y}v16M${x} ${y + 8}h15" stroke="#24180f" stroke-width=".9"/>`).join('')}
+   ${[268, 300, 330].map(x => `${winGlow(sideWin(x, 207, 15), D('hall'))}`).join('')}
+   <path d="M198 232V214a9.5 9.5 0 0119 0V232Z" fill="#3a2617" stroke="#24180f" stroke-width="1.2"/><path d="M207.5 205v27" stroke="#24180f" stroke-width=".8"/><circle cx="213" cy="222" r="1" fill="#d6ad55"/></g>`);
+  if (D('hall')) sce.push(`<ellipse cx="185" cy="240" rx="34" ry="7" fill="url(#vzSpill)"/><ellipse cx="236" cy="240" rx="30" ry="6" fill="url(#vzSpill)"/><ellipse cx="300" cy="234" rx="44" ry="6" fill="url(#vzSpill)" opacity=".8"/>`);
+  sce.push(`<g class="${cls('rooms')}">${uw.map(([x, y]) => `<rect x="${x}" y="${y}" width="13" height="15" ${D('rooms') ? 'fill="url(#vzLamp)"' : 'fill="#2b3346"'} stroke="#24180f" stroke-width="1.1"/><path d="M${x + 6.5} ${y}v15" stroke="#24180f" stroke-width=".8"/><path d="M${x - 2} ${y + 15}h17" stroke="#eef3f8" stroke-width="2"/>`).join('')}
+   <circle cx="207.5" cy="141" r="6" ${D('rooms') ? 'fill="url(#vzLamp)"' : 'fill="#2b3346"'} stroke="#24180f" stroke-width="1.1"/>
+   ${[270, 300, 330].map(x => winGlow(sideWin(x, 173, 13), D('rooms'))).join('')}</g>`);
+  // roof with snow and icicles
+  const ice = Array.from({ length: 14 }, (_, i) => { const x = 264 + i * 7, y = 162 - i * 0.6, r = vzRnd(i + 3)(); return `<path d="M${x} ${y}l1.6 ${4 + r * 7}l1.6 -${4 + r * 7}z" fill="#eaf2fa"/>` }).join('');
+  sce.push(`<g class="${cls('roof')}"><path d="${roof}" fill="url(#vzShingle)" stroke="#24180f" stroke-width="1.2"/>
+   <path d="M204 112L302 104L346 141Q330 146 318 140Q300 150 286 143Q270 152 250 145Z" fill="#f1f5fa" stroke="#9fb3c7" stroke-width=".8" filter="url(#vzWash)"/>
+   <path d="${gable}" fill="none" stroke="#24180f" stroke-width="3.2" stroke-linejoin="round"/><path d="M150 168L207.5 110.5L264 160" fill="none" stroke="#f4f7fb" stroke-width="3" stroke-linejoin="round"/>${ice}
+   <path d="M262 162L360 154" stroke="#24180f" stroke-width="1.4"/></g>`);
+  if (st.roof === 'next') sce.push(vzScaffold(262, 352, 224, 158) + vzWorker(286, 140, 1, 'hammer') + vzWorker(320, 136, -1, 'log'));
+  // kitchen chimney
+  sce.push(`<g class="${cls('kitchen')}"><path d="M316 98H330V146H316Z" fill="url(#vzStone)" stroke="#24180f" stroke-width="1.1"/><path d="M313 98h20v-5h-20z" fill="#6e6a62" stroke="#24180f" stroke-width="1"/><path d="M314 93h18" stroke="#f4f7fb" stroke-width="2.5"/></g>${D('kitchen') ? vzSmoke(323, 90, 1.1) : ''}`);
+  // brewhouse lean-to with copper stack
+  sce.push(`<g class="${cls('brew')}"><path d="M350 222L398 225V199L350 192Z" fill="url(#vzPlank)" stroke="#24180f" stroke-width="1.1"/><path d="M346 189L402 197L402 202L346 194Z" fill="#5c4330" stroke="#24180f" stroke-width="1"/><path d="M346 189L402 197" stroke="#f4f7fb" stroke-width="3"/>
+   <rect x="382" y="168" width="8" height="32" fill="url(#vzCopper)" stroke="#24180f" stroke-width=".9"/><path d="M380 168h12" stroke="#24180f" stroke-width="2"/>
+   ${[[410, 226], [420, 226], [415, 217]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="5.5" fill="#8a6234" stroke="#24180f" stroke-width=".8"/>`).join('')}
+   <rect x="362" y="208" width="9" height="9" ${D('brew') ? 'fill="url(#vzLamp)"' : 'fill="#2b3346"'} stroke="#24180f" stroke-width=".9"/></g>${D('brew') ? vzSmoke(386, 164, .9) : ''}`);
+  if (st.brew === 'next') sce.push(vzScaffold(352, 400, 224, 190) + vzWorker(372, 224, 1, 'hammer'));
+  // soft opening: the sign of the Hag and the Hound, and the door lanterns
+  sce.push(`<g class="${cls('soft')}"><path d="M160 186H134M138 186l8 -8" stroke="#24180f" stroke-width="2"/><path d="M137 186v5M155 186v5" stroke="#24180f" stroke-width="1"/>
+   <rect x="133" y="191" width="25" height="20" rx="1.5" fill="#2f3f5e" stroke="#c9a14a" stroke-width="1.4"/>
+   <path d="M140 206v-7q0-3 3-3h5q3 0 3 3v7z" fill="#e8c46a"/><path d="M151 200h2a2 2 0 010 4h-2" fill="none" stroke="#e8c46a" stroke-width="1"/><path d="M141 195q3-3 5 0q3-3 5 0" fill="#eef3f8"/>
+   <path d="M136 210l2-4 3 1 2-3 2 3 1-2 1 5z" fill="#d9c49a"/></g>${D('soft') ? vzLantern(193, 210) + vzLantern(222, 210) : ''}`);
+  // grand opening: banners, a string of lanterns, patrons and a sled arriving
+  if (D('grand')) sce.push(`<path d="M207.5 113V94" stroke="#24180f" stroke-width="1.4"/><path d="M207.5 95l22 5-22 6z" fill="#9b2318" stroke="#24180f" stroke-width=".8"/>
+   <path d="M166 170v34l5-4 5 4v-34zM244 170v34l5-4 5 4v-34z" fill="#9b2318" stroke="#24180f" stroke-width=".8"/><path d="M168 176h6M246 176h6" stroke="#d6ad55" stroke-width="1.4"/>
+   <path d="M134 190Q120 200 112 196" stroke="#24180f" stroke-width=".6" fill="none"/>${[[124, 196], [116, 197]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="url(#vzLamp)"/>`).join('')}
+   ${vzPatron(186, 246, '#33261b')}${vzPatron(196, 248, '#4a2f1a')}${vzPatron(232, 247, '#2f3f5e')}${vzPatron(262, 244, '#3a2a1e')}${vzSled(450, 252, -1)}`);
+  if (st.grand === 'next' || st.soft === 'next' || st.rooms === 'next' || st.hall === 'next' || st.kitchen === 'next' || st.stores === 'next' || st.sled === 'next' || st.yard === 'next') {
+    const at = { grand: [190, 236], soft: [150, 236], rooms: [232, 168], hall: [182, 236], kitchen: [300, 146], stores: [96, 232], sled: [420, 248], yard: [370, 240] }[nextKey] || [182, 236];
+    sce.push(vzWorker(at[0], at[1], 1, 'hammer') + vzWorker(at[0] + 18, at[1], -1, 'log'));
+  }
+  sce.push(`<text x="10" y="18" ${VZFONT} font-size="12" font-style="italic" fill="#dfe8f2" opacity=".9">The Uphill Climb, Caer-Dineval</text>`);
+  return `<svg viewBox="0 0 480 320" role="img" aria-label="The Hag and the Hound on the Uphill Climb in Caer-Dineval">${sce.join('')}</svg>`;
+}
+
+// ---- Caer-Dineval from above, like a town map in the module ----
+function vzWall(st) {
+  const D = k => st[k] === 'done', cls = k => st[k] === 'done' ? 'vzp' : st[k] === 'next' ? 'vzp vz-next' : 'vzp vz-plan';
+  const cx = 205, cy = 150, rx = 132, ry = 92, P = a => [cx + rx * Math.cos(a), cy - ry * Math.sin(a)];
+  const stakes = (a0, a1, n) => Array.from({ length: n }, (_, i) => { const a = a0 + (a1 - a0) * i / (n - 1), [x, y] = P(a); return `<path d="M${x.toFixed(1)} ${(y + 4).toFixed(1)}v-9l1.6-2.4 1.6 2.4v9z" fill="#6b4a2c" stroke="#2a1d12" stroke-width=".6"/>` }).join('');
+  const arc = (a0, a1) => { const [x0, y0] = P(a0), [x1, y1] = P(a1); return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${rx} ${ry} 0 0 ${a1 > a0 ? 0 : 1} ${x1.toFixed(1)} ${y1.toFixed(1)}` };
+  const house = (x, y, s = 1, lit = 0) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0V-6H12V0Z" fill="#c9b892" stroke="#2a1d12" stroke-width=".6"/><path d="M-1.5-5.5L6-11 13.5-5.5Z" fill="#f1f5fa" stroke="#2a1d12" stroke-width=".6"/>${lit ? '<rect x="4" y="-4" width="2.5" height="2.5" fill="#f6c35a"/>' : ''}</g>`;
+  const r = vzRnd(19), hs = []; for (let i = 0; i < 30; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * .78, x = cx + rx * d * Math.cos(a), y = cy - ry * d * Math.sin(a); if (Math.hypot(x - 190, y - 120) > 30 && Math.hypot(x - 238, y - 150) > 14) hs.push(house(x, y, .9, r() > .55)); }
+  const north = arc(Math.PI, 0), south = arc(0, -Math.PI);
+  const tower = ([x, y]) => `<g><path d="M${x - 6} ${y + 2}V${y - 10}H${x + 6}V${y + 2}Z" fill="#8f8a80" stroke="#2a1d12" stroke-width=".8"/><path d="M${x - 8} ${y - 10}L${x} ${y - 20} ${x + 8} ${y - 10}Z" fill="#5c4330" stroke="#2a1d12" stroke-width=".8"/><path d="M${x - 7} ${y - 11}L${x} ${y - 19}" stroke="#f1f5fa" stroke-width="1.6"/>${D('towers') ? `<circle cx="${x}" cy="${y - 4}" r="9" fill="url(#vzFire)" opacity=".8"/>` : ''}</g>`;
+  return `<svg viewBox="0 0 480 300" role="img" aria-label="Caer-Dineval and its new town wall, from above">
+  <rect width="480" height="300" fill="#e9eff5"/><rect width="480" height="300" fill="#9fb3c7" filter="url(#vzWash)" opacity=".25"/>
+  ${Array.from({ length: 40 }, (_, i) => { const q = vzRnd(i + 90); return `<path d="M${(q() * 480).toFixed(0)} ${(q() * 300).toFixed(0)}q6-2 12 0" stroke="#b7c7d7" stroke-width=".8" fill="none"/>` }).join('')}
+  <path d="M372 0C352 50 360 92 384 128S372 230 404 300H480V0Z" fill="url(#vzIce)" stroke="#2f4f86" stroke-width="1.4" filter="url(#vzInk)"/>
+  <path d="M398 40l20 18 12-6M410 120l26 10 8 18M396 200l30-8 14 20M430 70l10 26" stroke="#e9f1f7" stroke-width="1.1" fill="none"/>
+  <text x="446" y="150" ${VZFONT} font-size="13" font-style="italic" fill="#2f4f86" text-anchor="middle" transform="rotate(90 446 150)">Lac Dinneshere</text>
+  <path d="M0 236C30 220 50 196 ${cx - rx - 16} ${cy + 4}" fill="none" stroke="#8a6a46" stroke-width="3" stroke-dasharray="1 5" stroke-linecap="round"/>
+  <text x="8" y="262" ${VZFONT} font-size="11" font-style="italic" fill="#5a4a3c">the trail to Bryn Shander</text>
+  <path d="M352 150q16-6 30 2" stroke="#6b4a2c" stroke-width="3"/><path d="M356 146h22" stroke="#4a331f" stroke-width="1"/>
+  ${hs.join('')}
+  <g filter="url(#vzInk)"><ellipse cx="190" cy="124" rx="34" ry="20" fill="#d6dfe8" stroke="#8a9aab" stroke-width="1"/>
+   <path d="M172 128V106H208V128Z" fill="#8f8a80" stroke="#2a1d12" stroke-width="1"/><path d="M172 106v-4h4v4h4v-4h4v4h4v-4h4v4h4v-4h4v4h4v-4h4v4" fill="none" stroke="#2a1d12" stroke-width="1"/>
+   ${[[170, 130], [210, 130], [170, 104], [210, 104]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="#a39d92" stroke="#2a1d12" stroke-width=".9"/><path d="M${x - 5} ${y - 1}L${x} ${y - 9} ${x + 5} ${y - 1}" fill="#5c4330" stroke="#2a1d12" stroke-width=".7"/>`).join('')}</g>
+  <text x="190" y="96" ${VZFONT} font-size="10" text-anchor="middle" fill="#2a1d12">the Caer</text>
+  <g transform="translate(238 150)"><circle r="11" fill="url(#vzSpill)"/><path d="M-6 3V-4H6V3Z" fill="#c9b892" stroke="#2a1d12" stroke-width=".7"/><path d="M-8-3.5L0-10 8-3.5Z" fill="#f1f5fa" stroke="#2a1d12" stroke-width=".7"/><text y="14" ${VZFONT} font-size="8" text-anchor="middle" fill="#9b2318">the Hag &amp; Hound</text></g>
+  <g class="${cls('ditch')}"><ellipse cx="${cx}" cy="${cy}" rx="${rx + 13}" ry="${ry + 11}" fill="none" stroke="#7d8fa3" stroke-width="7" opacity=".85" filter="url(#vzInk)"/><ellipse cx="${cx}" cy="${cy}" rx="${rx + 13}" ry="${ry + 11}" fill="none" stroke="#4d5d70" stroke-width="1" stroke-dasharray="2 3"/></g>
+  <g class="${cls('north')}"><path d="${north}" fill="none" stroke="#8a6a46" stroke-width="5"/>${stakes(Math.PI, 0, 46)}</g>
+  <g class="${cls('south')}"><path d="${south}" fill="none" stroke="#8a6a46" stroke-width="5"/>${stakes(0, -Math.PI, 46)}</g>
+  ${st.north === 'next' ? vzWorker(P(2.2)[0], P(2.2)[1] + 4, 1, 'log') + vzWorker(P(1.1)[0], P(1.1)[1] + 4, -1, 'hammer') : ''}${st.south === 'next' ? vzWorker(P(-2.2)[0], P(-2.2)[1] + 16, 1, 'log') + vzWorker(P(-1.1)[0], P(-1.1)[1] + 16, -1, 'hammer') : ''}
+  ${st.ditch === 'next' ? vzWorker(cx - rx - 10, cy - 40, 1, 'pick') + vzWorker(cx + 20, cy + ry + 20, -1, 'pick') + `<circle cx="${cx - rx - 20}" cy="${cy - 30}" r="9" fill="url(#vzFire)"/>` : ''}
+  <g class="${cls('gate')}" filter="url(#vzInk)"><path d="M${cx - rx - 14} ${cy - 18}h28v36h-28z" fill="#8f8a80" stroke="#2a1d12" stroke-width="1"/>${[-18, 10].map(d => `<path d="M${cx - rx - 16} ${cy + d}h32v8h-32z" fill="#a39d92" stroke="#2a1d12" stroke-width=".8"/>`).join('')}<path d="M${cx - rx - 4} ${cy - 4}h8v8h-8z" fill="#3a2617"/></g>
+  ${st.gate === 'next' ? vzWorker(cx - rx - 26, cy + 22, 1, 'hammer') : ''}
+  <g class="${cls('towers')}">${[P(1.57), P(.62), P(-.62), P(-1.57)].map(tower).join('')}</g>
+  <text x="${cx}" y="292" ${VZFONT} font-size="13" font-style="italic" text-anchor="middle" fill="#2a1d12">Caer-Dineval and its wall</text>
+  </svg>`;
+}
+
+// ---- On the Water: the old Luskan Arms on its pilings over frozen Maer Dualdon ----
+function vzWater(st, nextKey) {
+  const D = k => st[k] === 'done', cls = k => st[k] === 'done' ? 'vzp' : st[k] === 'next' ? 'vzp vz-next' : 'vzp vz-plan';
+  const win = (x, y, lit) => `<rect x="${x}" y="${y}" width="13" height="15" ${lit ? 'fill="url(#vzLamp)"' : 'fill="#2b3346"'} stroke="#24180f" stroke-width="1.1"/><path d="M${x + 6.5} ${y}v15M${x} ${y + 7.5}h13" stroke="#24180f" stroke-width=".8"/><path d="M${x - 2} ${y + 15}h17" stroke="#eef3f8" stroke-width="1.8"/>`;
+  const sce = [`<rect width="480" height="300" fill="url(#vzSky)"/>${vzStars(60, 480, 120, 23)}
+   <path d="M-10 60C100 30 200 80 300 50S420 26 490 44" fill="none" stroke="url(#vzAur)" stroke-width="18" filter="url(#vzBlur9)" opacity=".7"/>
+   <path d="M0 178L50 168 90 174 140 162 200 170 260 158 320 166 380 154 430 164 480 158V196H0Z" fill="#5d7190" opacity=".9" filter="url(#vzInk)"/>
+   ${[[60, 172], [120, 168], [330, 162], [400, 158]].map(([x, y]) => `<path d="M${x} ${y}v-8l5-4 5 4v8z" fill="#3c4c66"/><rect x="${x + 3}" y="${y - 6}" width="3" height="3" fill="#f6c35a" opacity=".8"/>`).join('')}
+   <text x="470" y="150" ${VZFONT} font-size="9" font-style="italic" fill="#dfe8f2" text-anchor="end" opacity=".8">Targos, across the bay</text>
+   <path d="M0 190H480V300H0Z" fill="url(#vzIce)"/><path d="M0 190H480" stroke="#e9f1f7" stroke-width="2"/>
+   <path d="M260 230l40 10 30-6 50 12M300 270l60-8 40 10M200 286l50-10" stroke="#e9f1f7" stroke-width="1.2" fill="none"/><path d="M262 231l40 10 30-6 50 12" stroke="#7d93a9" stroke-width=".6" fill="none"/>
+   <ellipse cx="420" cy="252" rx="7" ry="2.5" fill="#33465f"/><ellipse cx="380" cy="282" rx="6" ry="2" fill="#33465f"/>
+   <path d="M0 206C40 200 90 196 140 200L170 214C150 230 90 236 0 240Z" fill="url(#vzSnow)" filter="url(#vzWash)"/>`];
+  // pilings, deck and the house
+  sce.push(`<g filter="url(#vzInk)">${[178, 206, 234, 262, 290, 318].map(x => `<path d="M${x} 210V246" stroke="#3a2617" stroke-width="4"/><ellipse cx="${x}" cy="246" rx="5" ry="1.6" fill="#7d93a9"/>`).join('')}
+   <path d="M150 210H340V216H150Z" fill="url(#vzPlank)" stroke="#24180f" stroke-width="1"/><path d="M340 213H420V217H340Z" fill="#6d4c31" stroke="#24180f" stroke-width=".8"/>${[360, 390, 418].map(x => `<path d="M${x} 217V246" stroke="#3a2617" stroke-width="3"/>`).join('')}</g>
+   <path d="M158 210V150H300V210Z" fill="url(#vzDaub)" stroke="#24180f" stroke-width="1.2"/><path d="M300 210L336 206V148L300 150Z" fill="#c4b28c" stroke="#24180f" stroke-width="1.2"/><path d="M300 210L336 206V148L300 150Z" fill="url(#vzHatch)" opacity=".45"/>
+   <path d="M158 210V150H300V210M158 180H336M300 150V210M190 150V210M228 150V210M264 150V210M318 149V208" fill="none" stroke="#4a2f1a" stroke-width="3" filter="url(#vzInk)"/>
+   <rect x="168" y="112" width="11" height="40" fill="url(#vzStone)" stroke="#24180f" stroke-width="1"/>`);
+  if (!D('rubble')) sce.push(`<g filter="url(#vzInk)"><path d="M150 152L196 112 210 128 222 104 240 126 256 96 272 120 308 150Z" fill="#4e4136" stroke="#1d1712" stroke-width="1.2"/><path d="M222 104l18 22-10 4zM256 96l-6 30 10-4z" fill="#171310"/><path d="M196 112l26 30M250 100l-10 40" stroke="#2a1d12" stroke-width="3"/><path d="M300 150L336 146L330 128L312 136Z" fill="#4e4136" stroke="#1d1712" stroke-width="1"/></g>
+   <path d="M200 216l10-8 14 4 8 6zM250 216l12-10 10 6 6 6z" fill="#4a4038" stroke="#1d1712" stroke-width=".8"/>`);
+  sce.push(`<g class="${cls('rubble')}"><path d="M148 152L229 96L310 152Z" fill="url(#vzShingle)" stroke="#24180f" stroke-width="1.2"/><path d="M229 96L292 92L344 146L310 152Z" fill="url(#vzShingle)" stroke="#24180f" stroke-width="1.2"/>
+   <path d="M150 150L229 95L308 150Q290 142 270 146Q250 136 229 140Q205 134 186 144Q170 140 150 150Z" fill="#f1f5fa" stroke="#9fb3c7" stroke-width=".7"/><path d="M229 95L292 91L336 136Q320 132 306 138Q296 128 282 132Q262 118 250 124Z" fill="#f1f5fa" stroke="#9fb3c7" stroke-width=".7"/>
+   <path d="M146 154L229 94L312 154" fill="none" stroke="#24180f" stroke-width="3" stroke-linejoin="round"/>${Array.from({ length: 10 }, (_, i) => { const x = 312 + i * 3.4, y = 152 - i * .6; return `<path d="M${x} ${y}l1.2 ${4 + (i % 3) * 3}l1.2 -${4 + (i % 3) * 3}z" fill="#eaf2fa"/>` }).join('')}</g>`);
+  if (st.rubble === 'next') sce.push(vzScaffold(150, 310, 210, 112) + vzWorker(176, 210, 1, 'log') + vzWorker(276, 180, -1, 'hammer'));
+  sce.push(`<g class="${cls('hall')}">${[168, 204, 270].map(x => win(x, 186, D('hall'))).join('')}<path d="M236 210V192a9 9 0 0118 0V210Z" fill="#3a2617" stroke="#24180f" stroke-width="1.2"/>${[306, 322].map(x => `<path d="M${x} 190l10-1v14l-10 1z" ${D('hall') ? 'fill="url(#vzLamp)"' : 'fill="#2b3346"'} stroke="#24180f" stroke-width="1"/>`).join('')}</g>`);
+  if (D('hall')) sce.push(`<ellipse cx="230" cy="222" rx="70" ry="6" fill="url(#vzSpill)"/><ellipse cx="250" cy="258" rx="50" ry="5" fill="url(#vzSpill)" opacity=".45"/>`);
+  sce.push(`<g class="${cls('rooms')}">${[168, 204, 236, 270].map(x => win(x, 158, D('rooms'))).join('')}${[196, 250].map(x => `<path d="M${x} 136V124L${x + 9} 116 ${x + 18} 124V136Z" fill="url(#vzDaub)" stroke="#24180f" stroke-width="1"/><rect x="${x + 5}" y="125" width="8" height="9" ${D('rooms') ? 'fill="url(#vzLamp)"' : 'fill="#2b3346"'} stroke="#24180f" stroke-width=".8"/><path d="M${x - 2} 124.5L${x + 9} 115 ${x + 20} 124.5" fill="none" stroke="#f1f5fa" stroke-width="2.4"/>`).join('')}</g>`);
+  sce.push(`<g class="${cls('open')}"><path d="M300 176H322M304 176l6-6" stroke="#24180f" stroke-width="2"/><path d="M303 176v4M319 176v4" stroke="#24180f" stroke-width="1"/><rect x="300" y="180" width="0" height="0"/>
+   <path d="M342 213V170" stroke="#3a2617" stroke-width="3"/><path d="M342 172H390" stroke="#3a2617" stroke-width="2.4"/><rect x="342" y="178" width="50" height="18" rx="1.5" fill="#2f3f5e" stroke="#c9a14a" stroke-width="1.3"/>
+   <text x="367" y="190" ${VZFONT} font-size="7" text-anchor="middle" fill="#e8c46a">On the Water</text>
+   <path d="M232 262q28 6 58 0l-8 8h-42z" fill="#6d4c31" stroke="#24180f" stroke-width="1"/><path d="M258 262V236l14 20z" fill="#e9e1cc" stroke="#24180f" stroke-width=".8"/></g>`);
+  if (D('open')) sce.push(vzLantern(418, 206) + vzLantern(232, 196) + vzSmoke(173, 108, .9) + vzPatron(366, 213, '#2f3f5e') + vzPatron(398, 213, '#3a2a1e') + `<g transform="translate(430 270)"><path d="M-8 0h16v-10h-16z" fill="#6d4c31" stroke="#24180f" stroke-width=".7"/><path d="M-10-10L0-17 10-10z" fill="#f1f5fa" stroke="#24180f" stroke-width=".7"/></g>`);
+  if (st.hall === 'next' || st.rooms === 'next' || st.open === 'next') { const at = { hall: [220, 210], rooms: [214, 180], open: [350, 213] }[nextKey]; sce.push(vzWorker(at[0], at[1], 1, 'hammer') + vzWorker(at[0] + 20, at[1], -1, 'log')); }
+  sce.push(`<text x="10" y="18" ${VZFONT} font-size="12" font-style="italic" fill="#dfe8f2" opacity=".9">The old Luskan Arms, Targos</text><text x="470" y="292" ${VZFONT} font-size="11" font-style="italic" fill="#2f4f86" text-anchor="end">Maer Dualdon</text>`);
+  return `<svg viewBox="0 0 480 300" role="img" aria-label="The Hag and the Hound on the shore of Maer Dualdon in Targos">${sce.join('')}</svg>`;
+}
+
+// ---- the trade route: a scrap of the Dale's map with sleds on the running legs ----
+const VZN = { targos: [112, 132], 'bryn-shander': [214, 178], 'caer-dineval': [318, 84], easthaven: [330, 214] };
+function vzRoutes(rs) {
+  const legs = rs.filter(r => VZN[r.a] && VZN[r.b]).map((r, i) => { const [x1, y1] = VZN[r.a], [x2, y2] = VZN[r.b], mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, d = `M${x1} ${y1}Q${(mx - dy / L * 16).toFixed(1)} ${(my + dx / L * 16).toFixed(1)} ${x2} ${y2}`;
+    if (r.status === 'active') return `<path id="vzLeg${i}" d="${d}" fill="none" stroke="#b8913a" stroke-width="7" opacity=".5"/><path d="${d}" fill="none" stroke="#3a2617" stroke-width="2"/><g><animateMotion dur="9s" repeatCount="indefinite" rotate="auto" keyPoints="0;1;0" keyTimes="0;.5;1" calcMode="linear"><mpath href="#vzLeg${i}"/></animateMotion>${vzSled(14, 3, 1)}</g>`;
+    if (r.status === 'disrupted') return `<path d="${d}" fill="none" stroke="#9b2318" stroke-width="2.2" stroke-dasharray="3 3"/>`;
+    return `<path d="${d}" fill="none" stroke="#5a4a3c" stroke-width="1.8" stroke-dasharray="7 5"/>`; }).join('');
+  const node = (id, name, sub, up) => { const [x, y] = VZN[id], ty = up ? y - 30 : y + 31; return `<circle cx="${x}" cy="${y}" r="17" fill="#fbf7ec" stroke="#3a2617" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="14" fill="none" stroke="#b8913a" stroke-width="1"/>${HER[id] ? `<image href="crest-${id}.webp" x="${x - 11}" y="${y - 11}" width="22" height="22"/>` : ''}<text x="${x}" y="${ty}" ${VZFONT} font-size="13" text-anchor="middle" fill="#241a12">${name}</text>${sub ? `<text x="${x}" y="${ty + 13}" ${VZFONT} font-size="10" font-style="italic" text-anchor="middle" fill="#9b2318">${sub}</text>` : ''}` };
+  const mtn = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0L10-16 20 0" fill="#e9dcbc" stroke="#3a2617" stroke-width="1.2"/><path d="M10-16L13 0" stroke="#3a2617" stroke-width=".8"/>${[3, 6, 9].map(d => `<path d="M${10 + d * .2} ${-16 + d * 1.6}l2.4 2" stroke="#3a2617" stroke-width=".7"/>`).join('')}</g>`;
+  return `<svg viewBox="0 0 480 300" role="img" aria-label="The party's trade route across Ten-Towns">
+  <rect width="480" height="300" fill="url(#vzParch)"/>
+  <path d="M8 8H472V292H8Z" fill="none" stroke="#b8913a" stroke-width="1.4"/><path d="M13 13H467V287H13Z" fill="none" stroke="#2f4f86" stroke-width=".6"/>
+  <path d="M30 70C40 36 110 24 150 40S170 96 132 108 22 104 30 70Z" fill="#c9d8e2" stroke="#2f4f86" stroke-width="1.3" filter="url(#vzInk)"/><text x="96" y="74" ${VZFONT} font-size="12" font-style="italic" text-anchor="middle" fill="#2f4f86">Maer Dualdon</text>
+  <path d="M380 46C410 50 420 110 410 160S398 250 372 250 350 190 360 140 352 44 380 46Z" fill="#c9d8e2" stroke="#2f4f86" stroke-width="1.3" filter="url(#vzInk)"/><text x="390" y="150" ${VZFONT} font-size="12" font-style="italic" text-anchor="middle" fill="#2f4f86" transform="rotate(84 390 150)">Lac Dinneshere</text>
+  <path d="M196 36C216 30 236 40 230 56S200 70 192 58 182 40 196 36Z" fill="#c9d8e2" stroke="#2f4f86" stroke-width="1" opacity=".9"/><text x="212" y="28" ${VZFONT} font-size="9" font-style="italic" text-anchor="middle" fill="#2f4f86">Redwaters</text>
+  ${mtn(168, 112, 1)}${mtn(186, 108, .8)}${mtn(154, 106, .7)}<text x="176" y="128" ${VZFONT} font-size="9" font-style="italic" text-anchor="middle" fill="#5a4a3c">Kelvin's Cairn</text>
+  ${[[40, 250], [70, 262], [104, 252], [430, 270], [452, 258]].map(([x, y]) => mtn(x, y, .7)).join('')}
+  ${legs}
+  ${node('targos', 'Targos', 'On the Water')}${node('bryn-shander', 'Bryn Shander', 'Cold Nose Kennels')}${node('caer-dineval', 'Caer-Dineval', 'On the Rocks', 1)}${node('easthaven', 'Easthaven', '')}
+  <g ${VZFONT} font-size="11" fill="#3a2617"><path d="M150 276h26" stroke="#b8913a" stroke-width="7" opacity=".5"/><path d="M150 276h26" stroke="#3a2617" stroke-width="2"/><text x="182" y="280">Running</text><path d="M240 276h26" stroke="#5a4a3c" stroke-width="1.8" stroke-dasharray="7 5"/><text x="272" y="280">Planned</text><path d="M330 276h26" stroke="#9b2318" stroke-width="2.2" stroke-dasharray="3 3"/><text x="362" y="280">Disrupted</text></g>
+  <g transform="translate(442 48)"><circle r="15" fill="#fbf7ec" stroke="#b8913a" stroke-width="1"/><path d="M0-12V12M-12 0H12" stroke="#3a2617" stroke-width=".7"/><path d="M0-13l3 9-3 3-3-3z" fill="#9b2318"/><text y="-17" ${VZFONT} font-size="8" text-anchor="middle" fill="#3a2617">N</text></g>
+  </svg>`;
+}
+
+
+// ---- painted art: the blueprint stages and the finished painting replace the drawing when the files exist ----
+const VZFB = {}; let vzSeq = 0;
+function vzImg(kind, n, fallback) { const id = 'vzi' + (++vzSeq); VZFB[id] = fallback;
+  return `<div class="vz vz-art" id="${id}"><img src="ventures/${kind}-${n}.webp" alt="The Hag &amp; The Hound, ${n === 'final' ? 'finished' : 'blueprint stage ' + n}"></div>` }
+function vzBind(root) { root.querySelectorAll('.vz-art').forEach(d => { const im = d.querySelector('img'); if (!im) return;
+  im.onerror = () => { d.innerHTML = VZFB[d.id] || ''; d.classList.remove('vz-art') }; im.onclick = () => openViewer(im.src, 'The Hag & The Hound') }) }
+function vzRocksStage(st) { if (st.grand === 'done') return 'final';
+  const G = [[1, ['site', 'housing']], [2, ['cellar']], [3, ['frame']], [4, ['walls', 'roof']], [5, ['brew']], [6, ['stores']], [7, ['sled']], [8, ['yard']]];
+  let n = 1; for (const [k, keys] of G) { if (keys.every(x => st[x] === 'done')) n = k; else break } return n }
+
+function vzWaterStage(st) { if (st.open === 'done') return 'final';
+  let n = 1; for (const [k, key] of [[2, 'rubble'], [3, 'hall'], [4, 'rooms']]) { if (st[key] === 'done') n = k; else break } return n }
+
+function vzWallStage(st) { if (st.towers === 'done') return 'final';
+  let n = 1; for (const [k, key] of [[2, 'ditch'], [3, 'north'], [4, 'gate']]) { if (st[key] === 'done') n = k; else break } return n }
+
+function openVentures(i = 0) {
+  const cap = (n, done) => `<div class="vz-cap">${n ? `Under way: ${esc(n)}` : esc(done)}</div>`;
+  const tabs = [
+    ['On the Rocks', 'caer-dineval', () => { const a = vzState('caer-dineval', VZ.rocks), w = vzState('caer-dineval', VZ.wall);
+      return `${vzImg('rocks', vzRocksStage(a.st), vzRocks(a.st, a.nextKey))}${cap(a.next, 'Open for business')}${vzImg('wall', vzWallStage(w.st), vzWall(w.st))}${cap(w.next && 'the ' + w.next.toLowerCase(), 'The town wall is complete')}${S.hag['caer-dineval'] ? hagHTML('caer-dineval') : ''}` }],
+    ['On the Water', 'targos', () => { const a = vzState('targos', VZ.water);
+      return `${vzImg('water', vzWaterStage(a.st), vzWater(a.st, a.nextKey))}${cap(a.next, 'Open for business')}${S.hag.targos ? hagHTML('targos') : ''}` }],
+    ['Trade route', null, () => { const rs = S.routes.filter(r => DM || r.status !== 'hidden');
+      return `<div class="vz">${vzRoutes(rs)}</div>${rs.map(r => `<div class="entry"><h4>${esc(r.name)}</h4><span class="chip">${esc({ active: 'Running', proposed: 'Planned', disrupted: 'Disrupted', hidden: 'Hidden' }[r.status] || r.status)}</span>${r.text ? `<p style="margin-top:6px">${esc(r.text)}</p>` : ''}</div>`).join('')}` }]];
+  openText('The Hag & The Hound', '', `${VZDEFS}<div class="tabs">${tabs.map((t, j) => `<button data-v="${j}">${t[0]}</button>`).join('')}</div><div id="vb"></div>`);
+  const vb = drawer.querySelector('#vb'), show = j => { const [, id, html] = tabs[j]; vb.innerHTML = html(); vzBind(vb); drawer.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', +b.dataset.v === j));
+    if (DM && id && S.hag[id]) { vb.querySelectorAll('[data-ms]').forEach(c => c.onchange = () => { S.hag[id].ms[+c.dataset.ms][1] = c.checked ? 1 : 0; changed(); show(j) });
+      const add = vb.querySelector('#msAdd'); if (add) add.onclick = () => { const v = vb.querySelector('#msNew').value.trim(); if (v) { S.hag[id].ms.push([v, 0]); changed(); show(j) } } } };
+  drawer.querySelectorAll('[data-v]').forEach(b => b.onclick = () => show(+b.dataset.v)); show(i);
+}
+$('#bVen').onclick = () => openVentures(0);
+
+function stonesHTML() { return `<span class="chip" style="color:#8c1d12;border-color:#8c1d12">${esc(S.stones.status)}</span><p style="margin-top:8px">${esc(S.stones.text)}</p>` +
+  (DM ? `<div class="dmnote"><div class="f"><label>Status</label><select id="stS">${['Dormant', 'Awakened — Thruun loose', 'Thruun slain', 'Thruun bound again', 'Claimed by Auril', 'Claimed for Levistus', 'Destroyed'].map(s => `<option ${s === S.stones.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div><div class="f"><label>What players read</label><textarea id="stT" style="min-height:80px">${esc(S.stones.text)}</textarea></div><div class="btns"><button id="stSave">Save</button></div></div>` : '') }
+function bindStones(after) { if (!DM) return; $('#stSave').onclick = () => { S.stones.status = $('#stS').value; S.stones.text = $('#stT').value; changed(); after() } }
+function openStones() { openText('Twenty Stones of Thruun', '', stonesHTML()); bindStones(openStones) }
+function openEvents() {
+  const all = quests(), open = all.filter(q => q.open), active = open.filter(q => q.tags.some(t => t.includes('Active'))), venture = open.filter(q => !active.includes(q) && q.tags.includes('Venture')), rest = open.filter(q => !active.includes(q) && !venture.includes(q));
+  const row = q => `<button class="qrow" data-q="${q.i}" style="display:block;width:100%;text-align:left;margin:6px 0;min-height:44px"><span class="fell" style="font-size:16px">${esc(short(q.title))}</span><br><span class="muted">${q.at && LOC[q.at] ? esc(LOC[q.at].name) : 'Across the Dale'}</span></button>`;
+  const closed = all.filter(q => !q.open);
+  openText('Events and quests', '', `<div class="entry"><h4>Twenty Stones of Thruun</h4>${stonesHTML()}</div>
+   <div class="entry"><h4>Active quests (${active.length})</h4>${active.map(row).join('')}</div>
+   <div class="entry"><h4>Leads and mysteries (${rest.length})</h4>${rest.map(row).join('')}</div>
+   <div class="entry"><h4>Ventures (${venture.length})</h4>${venture.map(row).join('')}</div>
+   ${DM ? `<div class="entry"><h4>Closed (${closed.length})</h4>${closed.map(row).join('')}</div>
+   <div class="entry dmnote"><h4>Trade routes</h4>${S.routes.map((r, i) => `<div class="r2" style="margin:6px 0"><span>${esc(r.name)}</span><select data-rt="${i}">${['active', 'proposed', 'disrupted', 'hidden', 'remove'].map(s => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>`).join('')}
+    <div class="r2"><select id="rtA">${locOpts()}</select><select id="rtB">${locOpts()}</select></div><div class="f"><input id="rtN" placeholder="Route name"></div><div class="f"><input id="rtT" placeholder="What players read"></div><div class="btns"><button id="rtAdd">Add route</button></div></div>` : ''}`);
+  bindStones(openEvents);
+  drawer.querySelectorAll('.qrow').forEach(b => b.onclick = () => openQuest(+b.dataset.q));
+  if (DM) { drawer.querySelectorAll('[data-rt]').forEach(s => s.onchange = () => { const i = +s.dataset.rt; if (s.value === 'remove') S.routes.splice(i, 1); else S.routes[i].status = s.value; changed(); openEvents() });
+    $('#rtAdd').onclick = () => { const a = $('#rtA').value, b = $('#rtB').value; if (a && b && a !== b) { S.routes.push({ a, b, name: $('#rtN').value || `${LOC[a].name} ⇄ ${LOC[b].name}`, text: $('#rtT').value, status: 'active' }); changed(); openEvents() } } }
+}
+const locOpts = sel => '<option value="">—</option>' + Object.values(LOC).sort((a, b) => a.name.localeCompare(b.name)).map(l => `<option value="${esc(l.id)}" ${l.id === sel ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
+function openQuest(i) {
+  const q = quests().find(x => x.i === i);
+  if (q.at && LOC[q.at]) { const [x, y] = LOC[q.at].px; map.flyTo(ll(x + 22, y - 22), 0, { duration: .6 }) }
+  openText(short(q.title), '', qHTML(q).replace(/^<div class="entry"><h4>.*?<\/h4>/, '<div class="entry">') +
+    (DM ? `<div class="dmnote"><div class="r2"><label class="chk"><input type="checkbox" id="qOpen" ${q.open ? 'checked' : ''}> Open</label><select id="qAt">${locOpts(q.at)}</select></div><div class="btns"><button id="qSave">Save</button></div></div>` : '') +
+    '<button class="back" style="margin-top:8px">← All events and quests</button>');
+  drawer.querySelector('.back').onclick = openEvents;
+  if (DM) $('#qSave').onclick = () => { S.quests[i] = { open: $('#qOpen').checked, at: $('#qAt').value || null }; changed(); openQuest(i) };
+}
+$('#bEv').onclick = openEvents;
+const RMAPS = [['region-ten-towns.webp', 'The Ten Towns of Icewind Dale'], ['region-dwarven-map.webp', 'Dwarven Map of Ten Towns'], ['region-battlehammer-tunnels.webp', 'Battlehammer Tunnels']];
+function openMaps() { const d = openText('Region maps', '', RMAPS.map(([s, n], i) => `<div class="entry"><h4>${esc(n)}</h4><img data-i="${i}" src="${s}" alt="${esc(n)}" style="width:100%;border-radius:8px;cursor:zoom-in"></div>`).join('') + '<p class="muted">From #maps-and-settings. Tap a map to open it full size; tap it again to zoom.</p>');
+  d.querySelectorAll('img[data-i]').forEach(im => im.onclick = () => { const [s, n] = RMAPS[+im.dataset.i]; openViewer(s, n) }) }
+$('#bMaps').onclick = openMaps;
+$('#bParty').onclick = () => { const p = partyPx(); map.flyTo(ll(p[0], p[1]), 0, { duration: .8 }) };
+$('#bNight').onclick = () => { forceLight = forceLight === null ? 'twilight' : forceLight === 'twilight' ? 'night' : null; drawTime(); drawWx(); toast(forceLight ? `Previewing ${forceLight}` : 'Back to the real time of day', 2000) };
+
+// ---------------- terrain paint (DM) ----------------
+const TCOL = { r: '#6f8f3a', w: '#d2a53a', m: '#a8432c', x: '#4f8cff', v: '#20262c' }, TCYCLE = ['r', 'w', 'm', 'x', 'v'];
+const canvasR = L.canvas({ padding: .3 });
+function drawPaint() { hexLayer.clearLayers(); const T = S.terrain || {};
+  for (const [k, h] of HX) { if (h.t0 === 'v' && !T[k]) continue; L.polygon([0, 60, 120, 180, 240, 300].map(d => ll(h.x + R * Math.cos(d * Math.PI / 180), h.y + R * Math.sin(d * Math.PI / 180))), { renderer: canvasR, color: T[k] ? '#ffffff' : '#3d160c', weight: T[k] ? 2 : .6, fillColor: TCOL[h.t], fillOpacity: h.t === 'v' ? .55 : .32, interactive: false }).addTo(hexLayer) } }
+function paintAt(x, y) { let best = null, bd = 1e18; for (const h of HX.values()) { const d = (h.x - x) ** 2 + (h.y - y) ** 2; if (d < bd) { bd = d; best = h } } if (!best || bd > R * R) return;
+  const k = best.q + ',' + best.r, nt = TCYCLE[(TCYCLE.indexOf(best.t) + 1) % TCYCLE.length]; S.terrain = S.terrain || {};
+  if (nt === best.t0) delete S.terrain[k]; else S.terrain[k] = nt; changed(); toast(`Hex set to ${({ r: 'road', w: 'tundra', m: 'mountain', x: 'water (impassable)', v: 'off-map' })[nt]}`, 1500) }
+
+// ---------------- toast ----------------
+let toastT; function toast(html, ms = 2500) { let t = $('#toastEl'); if (!t) { t = document.createElement('div'); t.id = 'toastEl'; t.className = 'toast card'; document.body.appendChild(t) } t.innerHTML = html; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(hideToast, ms) }
+function hideToast() { const t = $('#toastEl'); if (t) t.style.display = 'none' }
+
+// ---------------- DM tools ----------------
+function handlePick(x, y) {
+  const pm = pickMode; pickMode = null; hideToast();
+  if (pm.type === 'move') { const l = LOC[pm.id]; if (l.custom) S.pins.find(p => p.id === pm.id).px = [x, y]; else S.loc[pm.id] = { ...(S.loc[pm.id] || {}), px: [x, y] }; changed(); openLoc(pm.id) }
+  else if (pm.type === 'party') { S.party = [x, y]; changed(); toast('Party moved') }
+  else if (pm.type === 'add') { openText('New pin', '', `<div class="f"><label>Name</label><input id="pN"></div><div class="f"><label>Shows as</label><select id="pS"><option value="heard">Heard of (red ?)</option><option value="visited">Visited</option><option value="hidden">Hidden (DM only)</option></select></div><div class="f"><label>What the party has heard or found</label><textarea id="pH" style="min-height:80px"></textarea></div><div class="f"><label>DM notes</label><textarea id="pD" style="min-height:70px"></textarea></div><div class="btns"><button id="pSave">Add pin</button></div>`);
+    $('#pSave').onclick = () => { const name = $('#pN').value.trim(); if (!name) return; const id = 'pin-' + Date.now().toString(36); S.pins.push({ id, name, px: [x, y], state: $('#pS').value, heard: $('#pH').value, summary: $('#pH').value, notes: $('#pD').value }); changed(); openLoc(id) } }
+}
+function openTime() {
+  const c = S.clock;
+  openText('Time', '', `<p class="fell" style="font-size:22px;margin:0">${esc(dateOf(c.day).label)}, ${fmtClock(c.minute)} · Day ${c.day}</p>
+   <div class="btns">${[[10, '+10 min'], [60, '+1 hour'], [360, '+6 hours'], [1440, '+1 day']].map(([m, t]) => `<button data-adv="${m}">${t}</button>`).join('')}<button id="lr">Long rest (+8 h)</button></div>
+   <div class="r2"><div class="f"><label>Day</label><input id="tDay" type="number" min="1" value="${c.day}"></div><div class="f"><label>Time</label><input id="tTime" type="time" value="${String(Math.floor(c.minute / 60)).padStart(2, '0')}:${String(c.minute % 60).padStart(2, '0')}"></div></div>
+   <div class="btns"><button id="tSet">Set day and time (weather does not advance)</button></div>
+   <p class="muted">Twilight runs 10 AM–2 PM. Full moon anchor: Day <input id="tMoon" type="number" style="width:80px" value="${S.moonFull}"></p>
+   <label class="chk"><input type="checkbox" id="tAur" ${S.aurora ? 'checked' : ''}> Auril's aurora in the sky tonight (10 PM–2 AM)</label>`);
+  drawer.querySelectorAll('[data-adv]').forEach(b => b.onclick = () => { advance(+b.dataset.adv); changed(); openTime() });
+  $('#lr').onclick = () => { advance(480); changed(); openText('Long rest done', 'Your weather rules roll a fresh d12 after every long rest.', `<div class="btns"><button id="lrRoll">Roll new weather (d12)</button><button id="lrKeep">Keep the current chain</button></div>`);
+    $('#lrRoll').onclick = () => { newChain(); changed(); openWeather() }; $('#lrKeep').onclick = openTime };
+  $('#tSet').onclick = () => { const [h, m] = $('#tTime').value.split(':').map(Number); S.clock = { day: Math.max(1, +$('#tDay').value || 1), minute: h * 60 + m }; changed(); openTime() };
+  $('#tMoon').onchange = e => { S.moonFull = +e.target.value; changed() };
+  $('#tAur').onchange = e => { S.aurora = e.target.checked; changed() };
+}
+const wxOpts = sel => WX.slice(1).map((w, i) => `<option value="${i + 1}" ${i + 1 === sel ? 'selected' : ''}>${i + 1}. ${esc(w.n)}</option>`).join('');
+function openWeather() {
+  const w = S.weather; let t = S.clock.minute + w.left;
+  openText('Weather', '', `<div class="f"><label>Now</label><div class="r2"><select id="wNow">${wxOpts(w.id)}</select><input id="wLeft" type="number" min="1" step="1" value="${Math.round(w.left / 60)}" aria-label="Hours left"></div><div class="muted">hours left</div></div>
+   <h4 class="fell" style="font-size:18px;margin:14px 0 4px">Forecast</h4>${w.fc.map((f, i) => { const s = t; t += f.min; return `<div class="r2" style="margin:4px 0;align-items:center"><select data-fi="${i}">${wxOpts(f.id)}</select><div style="display:flex;gap:6px;align-items:center"><input data-fh="${i}" type="number" min="1" value="${f.min / 60}" style="width:70px"><span class="muted">h · from ${fmtClock(s)}</span></div></div>` }).join('')}
+   <div class="btns"><button id="wApply">Save changes</button><button id="wReroll">Re-roll the forecast</button><button id="wD12">New chain (d12)</button></div>
+   <label class="chk"><input type="checkbox" id="wShow" ${w.showFc ? 'checked' : ''}> Players can see the next 24 hours (Druidcraft)</label>
+   <p class="muted">Re-rolling replaces the forecast, following your PDF's chain table from the current event. Use Save changes to keep hand edits.</p>`);
+  $('#wApply').onclick = () => { w.id = +$('#wNow').value; w.left = Math.max(1, +$('#wLeft').value) * 60;
+    drawer.querySelectorAll('[data-fi]').forEach(s => { const i = +s.dataset.fi; w.fc[i].id = +s.value; w.fc[i].min = Math.max(1, +drawer.querySelector(`[data-fh="${i}"]`).value) * 60; w.fc[i].next = CHAIN[w.fc[i].id][0] });
+    w.next = w.fc.length ? w.fc[0].id : w.next; for (let i = 0; i < w.fc.length - 1; i++) w.fc[i].next = w.fc[i + 1].id; changed(); openWeather() };
+  $('#wReroll').onclick = () => { const r = rollEvent(w.id); w.next = r.next; w.fc = []; ensureFc(); changed(); openWeather() };
+  $('#wD12').onclick = () => { newChain(); changed(); openWeather() };
+  $('#wShow').onchange = e => { w.showFc = e.target.checked; changed() };
+}
+function parseRecap(txt) {
+  const m = txt.match(/Session\s+(\d+)\s*:\s*([^\n]*)/i); const session = m ? +m[1] : (Math.max(31, ...S.log.map(s => s.session)) + 1);
+  const title = m ? m[2].replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu, '').trim() : 'Untitled';
+  const tags = { '@justin_07420': 'Echo', '@.deepwinter': 'Kaldur', '@k.hightower': 'Abby', '@ashlee17': 'Astrid', '@kaiser777593': 'Grom', '@duck6557': 'Raa', '@ablackguy_': 'Trigg' };
+  let body = m ? txt.slice(txt.indexOf(m[0]) + m[0].length) : txt; for (const [k, v] of Object.entries(tags)) body = body.split(k).join(v);
+  return { session, title, md: body.trim() };
+}
+function openLog() {
+  openText('Log a session', '', `<p class="muted">Paste the Discord recap (and Key Discoveries). It is added to the "Our story" tab of every place you tick.</p><div class="f"><textarea id="lgT" placeholder="Session 32: …"></textarea></div><div class="btns"><button id="lgP">Next: choose places</button></div>
+   ${S.log.length ? `<h4 class="fell" style="font-size:18px">Logged here (${S.log.length})</h4>` + S.log.map((s, i) => `<div class="r2" style="margin:4px 0"><span>S${s.session}: ${esc(s.title)}</span><button data-dl="${i}">Remove</button></div>`).join('') : ''}`);
+  drawer.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => { S.log.splice(+b.dataset.dl, 1); changed(); openLog() });
+  $('#lgP').onclick = () => { const r = parseRecap($('#lgT').value); if (!r.md) return; const low = r.md.toLowerCase();
+    const sugg = Object.values(LOC).filter(l => low.includes(l.name.toLowerCase().replace(/['’]/g, '')) || low.includes(l.name.toLowerCase()) || (l.places || []).some(p => low.includes(p.name.toLowerCase())) || (l.npcs || []).some(n => low.includes(n.header.split(' (')[0].toLowerCase().replace(/^— /, ''))));
+    openText(`Session ${r.session}: ${r.title}`, '', `<div class="f"><label>Session number</label><input id="lgN" type="number" value="${r.session}"></div><div class="f"><label>Title</label><input id="lgTi" value="${esc(r.title)}"></div>
+     <h4 class="fell" style="font-size:18px">Places in this session</h4>${Object.values(LOC).filter(l => l.state !== 'locked').sort((a, b) => a.name.localeCompare(b.name)).map(l => `<label class="chk"><input type="checkbox" data-lc="${esc(l.id)}" ${sugg.includes(l) ? 'checked' : ''}> ${esc(l.name)}</label>`).join('')}
+     <div class="btns"><button id="lgS">Save to the map</button></div>`);
+    $('#lgS').onclick = () => { S.log.push({ session: +$('#lgN').value, title: $('#lgTi').value, md: r.md, locs: [...drawer.querySelectorAll('[data-lc]:checked')].map(c => c.dataset.lc) }); changed(); toast('Session logged'); openLog() } };
+}
+function openSettings() {
+  const t = S.travel;
+  openText('Settings', '', `<div class="entry"><h4>JSONBin master key</h4><p class="muted">Stored only in this browser. Same key as the Reckoning Tome.</p><div class="f"><input id="sKey" type="password" placeholder="${key() ? 'Key saved — paste to replace' : 'Paste your X-Master-Key'}" autocomplete="off"></div><div class="btns"><button id="sKeySave">Save key and sync</button><button id="sKeyDel">Forget key</button></div></div>
+   <div class="entry"><h4>Travel</h4>
+    <div class="r2"><div class="f"><label>Travel hours per day</label><input id="sHpd" type="number" min="1" max="16" value="${t.hpd}"></div><div class="f"><label>Navigator's Survival bonus</label><input id="sNav" type="number" value="${t.nav}"></div></div>
+    <label class="chk"><input type="checkbox" id="sGog" ${t.goggles ? 'checked' : ''}> Navigator has goggles</label>
+    <label class="chk"><input type="checkbox" id="sPace" ${t.usePace ? 'checked' : ''}> Weather slows travel (pace multipliers)</label>
+    <label class="chk"><input type="checkbox" id="sDog" ${t.dogRests ? 'checked' : ''}> Sled dogs rest 1 h after every hour</label>
+    <div class="f"><label>Road speed calibration (1 = module rate)</label><input id="sCal" type="number" step=".05" value="${t.roadCal}"></div>
+    <div class="f"><label>Pace multiplier by weather</label><div class="r2">${WX.slice(1).map((w, i) => `<label class="muted" style="display:flex;gap:6px;align-items:center">${esc(w.n)} <input data-pm="${i + 1}" type="number" step=".05" value="${t.pace[i + 1]}" style="width:70px"></label>`).join('')}</div></div>
+    <div class="btns"><button id="sTravel">Save travel settings</button></div></div>
+   <div class="entry"><h4>Table screen</h4><p class="muted">For a TV or shared screen: icewind-dale-map.netlify.app/?tv=1 shows the map, clock and weather with no buttons.</p></div>
+   <div class="entry"><h4>Terrain</h4><p class="muted">${Object.keys(S.terrain || {}).length} hexes repainted.</p><div class="btns"><button id="sTerr">Undo all terrain repaints</button></div></div>
+   <div class="entry"><h4>Party</h4><div class="btns"><button id="sParty">Move the party marker</button></div></div>
+   <div class="entry"><h4>Backup</h4><p class="muted">Copy this before big changes. Send it to Claude to bake new sessions into the site.</p><div class="btns"><button id="sCopy">Copy state</button></div><p class="muted">Saved data: ${(JSON.stringify(S).length / 1024).toFixed(1)} KB of the 100 KB JSONBin free limit.</p></div>
+   <div class="entry"><h4>Reset</h4><div class="btns"><button id="sReset">Reset everything to the starting state</button></div></div>`);
+  $('#sKeySave').onclick = () => { const v = $('#sKey').value.trim(); if (v) { try { localStorage.setItem('iwdmap.key', v) } catch (e) { } sync(true) } };
+  $('#sKeyDel').onclick = () => { try { localStorage.removeItem('iwdmap.key') } catch (e) { } setSync('No key — changes stay in this browser'); openSettings() };
+  $('#sTravel').onclick = () => { t.hpd = Math.max(1, +$('#sHpd').value); t.nav = +$('#sNav').value; t.goggles = $('#sGog').checked; t.usePace = $('#sPace').checked; t.dogRests = $('#sDog').checked; t.roadCal = +$('#sCal').value || 1;
+    drawer.querySelectorAll('[data-pm]').forEach(i => t.pace[+i.dataset.pm] = +i.value); changed(); toast('Travel settings saved') };
+  $('#sTerr').onclick = () => { S.terrain = {}; changed(); openSettings() };
+  $('#sParty').onclick = () => { pickMode = { type: 'party' }; close(); toast('Tap the map where the party is', 6000) };
+  $('#sCopy').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(S)); toast('Copied') } catch (e) { toast('Copy was blocked by the browser') } };
+  $('#sReset').onclick = e => { if (e.target.dataset.c) { S = clone(DEF); ensureFc(); changed(); openSettings() } else { e.target.dataset.c = 1; e.target.textContent = 'Tap again to reset' } };
+}
+if (DM) {
+  $('#bTime').onclick = openTime; $('#bWx').onclick = openWeather; $('#bLog').onclick = openLog; $('#bSet').onclick = openSettings;
+  $('#bAdd').onclick = () => { pickMode = { type: 'add' }; toast('Tap the map where the new pin goes', 6000) };
+  $('#bPaint').onclick = () => { painting = !painting; $('#bPaint').classList.toggle('on', painting); map.getPane('markerPane').style.pointerEvents = painting ? 'none' : ''; tradeLayer.eachLayer(l => l.getElement && l.getElement() && (l.getElement().style.pointerEvents = painting ? 'none' : '')); if (painting) { if (routing) $('#bRoute').click(); drawPaint(); toast('Terrain mode: tap a hex to cycle road → tundra → mountain → water → off-map. Tap Terrain again to finish.', 7000) } else { hexLayer.clearLayers(); hideToast() } };
+  $('#bHold').onclick = () => { S.hold = !S.hold; changed() };
+}
+
+// ---------------- sync ----------------
+const key = () => { try { return localStorage.getItem('iwdmap.key') } catch (e) { return null } };
+const setSync = t => { const el = $('#sync'); if (el) el.textContent = t };
+function derivePublic(s) {
+  const w = s.weather, pub = {
+    v: s.v, clock: s.clock, moonFull: s.moonFull, aurora: s.aurora, travel: s.travel, party: s.party,
+    weather: { id: w.id, left: w.left, next: 0, showFc: w.showFc, fc: w.showFc ? w.fc.map(f => ({ id: f.id, min: f.min, next: 0 })) : [] },
+    loc: {}, pins: [], quests: s.quests, stones: { status: s.stones.status, text: s.stones.text }, hag: s.hag,
+    terrain: s.terrain || {},
+    routes: s.routes.filter(r => r.status !== 'hidden').map(r => ({ a: r.a, b: r.b, name: r.name, text: r.text, status: r.status })),
+    log: s.log.map(l => ({ session: l.session, title: l.title, md: l.md, locs: l.locs })), hold: false
+  };
+  for (const [id, o] of Object.entries(s.loc)) if (o.state !== 'hidden') pub.loc[id] = { state: o.state, name: o.name, speaker: o.speaker, pop: o.pop, heard: o.heard, px: o.px };
+  for (const p of s.pins) if (p.state !== 'hidden') pub.pins.push({ id: p.id, name: p.name, px: p.px, state: p.state, heard: p.heard, summary: p.summary });
+  pub.loc = Object.fromEntries(Object.entries(pub.loc).filter(([id]) => !DMSITES.some(d => d.id === id)));
+  for (const d of DMSITES) { const o = s.loc[d.id]; if (o && o.state && o.state !== 'hidden') pub.pins.push({ id: d.id, name: o.name || d.name, px: o.px || d.px, state: o.state, heard: o.heard || '', summary: o.heard || '' }) }
+  return pub;
+}
+let saveT = null, dirty = false, lastPub = '';
+async function put(bin, body, withKey) { const r = await fetch(API + bin, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...(withKey ? { 'X-Master-Key': key() } : {}) }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(r.status); }
+async function get(bin, withKey) { const r = await fetch(API + bin + '/latest', { headers: { 'X-Bin-Meta': 'false', ...(withKey ? { 'X-Master-Key': key() } : {}) }, cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json() }
+function changed() {
+  try { localStorage.setItem(DM ? 'iwdmap.dm' : 'iwdmap.pub', JSON.stringify(S)) } catch (e) { }
+  render(); if (DM) { const hb = $('#bHold'); hb.textContent = S.hold ? 'HOLD — players see old map' : 'Live'; hb.classList.toggle('hold', S.hold) }
+  if (!DM) return; dirty = true; clearTimeout(saveT); saveT = setTimeout(push, 800);
+}
+async function push() {
+  if (!key()) { setSync('No key — saved in this browser only'); dirty = false; return }
+  try { setSync('Saving…'); await put(BIN.dm, S, true);
+    if (!S.hold) { const p = JSON.stringify(derivePublic(S)); if (p !== lastPub) { await put(BIN.pub, JSON.parse(p), true); lastPub = p } }
+    dirty = false; setSync(S.hold ? 'Saved · players on hold' : 'Saved · players updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+  } catch (e) { setSync('Save failed (' + e.message + ') — retrying'); clearTimeout(saveT); saveT = setTimeout(push, 8000) }
+}
+function adopt(rec) { if (!rec || !rec.v) return false; S = Object.assign(clone(DEF), rec); S.terrain = rec.terrain || {}; S.travel = Object.assign(clone(DEF.travel), rec.travel || {}); S.weather = Object.assign(clone(DEF.weather), rec.weather || {}); if (DM) ensureFc(); return true }
+async function sync(first) {
+  if (DM) {
+    if (!key()) { setSync('No key — open Settings'); return }
+    if (dirty) return;
+    try { const rec = await get(BIN.dm, true); if (adopt(rec)) { render(); setSync('Synced ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) } else if (first) { setSync('New bin — saving the starting state'); dirty = true; push() }
+      if (first) fetch(API + BIN.pub + '/latest', { headers: { 'X-Bin-Meta': 'false' }, cache: 'no-store' }).then(r => { if (r.status === 401 || r.status === 403) toast('The player bin is private, so players can\'t read it. In JSONBin, open the Player View bin and turn Private off.', 12000) }).catch(() => { }) }
+    catch (e) { setSync('Sync failed (' + e.message + ')' + (e.message === '401' ? ' — check your key' : '')) }
+  } else {
+    try { const rec = await get(BIN.pub, false); if (adopt(rec)) { try { localStorage.setItem('iwdmap.pub', JSON.stringify(rec)) } catch (e) { } render() } } catch (e) { /* stay on cached or default */ }
+  }
+}
+
+// ---------------- TV mode ----------------
+const TV = new URLSearchParams(location.search).has('tv');
+if (TV) document.body.classList.add('tv');
+
+// ---------------- boot ----------------
+Promise.all([fetch('seed.json').then(r => r.json()), DM ? fetch('dm-sites.json').then(r => r.json()).catch(() => []) : Promise.resolve([])]).then(([seed, dms]) => {
+  D = seed; DMSITES = dms; R = D.R; HX = new Map(D.hexes.map(h => [h[0] + ',' + h[1], { q: h[0], r: h[1], x: h[2], y: h[3], t: h[4], t0: h[4] }]));
+  D.quests.forEach(q => { q.open = q.open !== false && q.status !== 'closed' });
+  try { const c = localStorage.getItem(DM ? 'iwdmap.dm' : 'iwdmap.pub'); if (c) adopt(JSON.parse(c)) } catch (e) { }
+  if (!S.weather.fc.length && DM) { S.weather.fc = [rollEvent(8)]; S.weather.fc[0].id = 8; ensureFc() }
+  render(); if (DM) { const hb = $('#bHold'); hb.textContent = S.hold ? 'HOLD — players see old map' : 'Live'; hb.classList.toggle('hold', S.hold) }
+  sync(true);
+  setInterval(() => { if (document.visibilityState === 'visible') sync(false) }, 30000);
+  addEventListener('focus', () => sync(false));
+  if (DM) setInterval(() => { drawWx() }, 60000);
+  if (TV) setTimeout(() => { const p = partyPx(); map.flyTo(ll(p[0], p[1]), -0.75, { duration: 1.2 }) }, 800);
+}).catch(() => { $('#cs').textContent = 'Could not load the map data' });
+}
