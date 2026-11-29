@@ -594,7 +594,7 @@ function vzImg(kind, n, fallback) { const id = 'vzi' + (++vzSeq); VZFB[id] = fal
 function vzBind(root) { root.querySelectorAll('.vz-art').forEach(d => { const im = d.querySelector('img'); if (!im) return;
   im.onerror = () => { d.innerHTML = VZFB[d.id] || ''; d.classList.remove('vz-art') }; im.onclick = () => openViewer(im.src, 'The Hag & The Hound') }) }
 function vzRocksStage(st) { if (st.grand === 'done') return 'final';
-  const G = [[1, ['site', 'housing']], [2, ['cellar']], [3, ['frame']], [4, ['walls', 'roof']], [5, ['brew']], [6, ['stores']], [7, ['sled']], [8, ['yard']]];
+  const G = [[1, ['site', 'housing']], [2, ['cellar']], [3, ['frame']], [4, ['walls', 'roof']], [5, ['brew', 'stores']], [6, ['sled', 'yard']], [7, ['kitchen', 'hall']], [8, ['rooms']]];
   let n = 1; for (const [k, keys] of G) { if (keys.every(x => st[x] === 'done')) n = k; else break } return n }
 
 function vzWaterStage(st) { if (st.open === 'done') return 'final';
