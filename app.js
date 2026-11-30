@@ -186,6 +186,9 @@ const HER = (() => { const ink = `stroke="${INK}" stroke-width=".7"`, W = '#efe6
 // the second Dougan's Hole fish should face upper-right: mirror it
 HER['dougans-hole'].c = HER['dougans-hole'].c.replace(/<g transform="rotate\(-38 20 28.5\)">/, '<g transform="translate(40 0) scale(-1 1) rotate(38 20 28.5)">');
 const SITE_EMB = id => /cairn|peak|crag|spire/.test(id) ? 'peak' : /dwarven|halls|mine/.test(id) ? 'picks' : /maer|lac-|lake|sea/.test(id) ? 'lake' : /ascendant|nautiloid/.test(id) ? 'nautiloid' : /wreck|duchess/.test(id) ? 'wreck' : /karkolohk|fort|revel|shelter|tower/.test(id) ? 'fort' : /stones/.test(id) ? 'stones' : 'cave';
+// painted pin art (pins/*.webp); the SVG emblems above stay as the fallback for town crests
+const SITE_ART = id => /revel|ythryn|netheril|sunblight/.test(id) ? 'keep' : /shelter/.test(id) ? 'campfire' : SITE_EMB(id);
+const art = (n, cls = '', extra = '') => `<span class="pin art ${n} ${cls}"><img src="pins/${n}.webp" alt="" draggable="false">${extra}</span>`;
 const crest = (id, faded) => { const h = HER[id] || { f: PAR, c: EMB.keep };
   return `<svg class="pin crest${faded ? ' faded' : ''}" viewBox="0 0 40 46"><defs><clipPath id="cl-${id}"><path d="${SHIELD_IN}"/></clipPath><linearGradient id="gl-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient></defs><path d="${SHIELD}" fill="${PAR}" stroke="${INK}" stroke-width="2.6"/><g clip-path="url(#cl-${id})"><rect x="0" y="0" width="40" height="46" fill="${h.f}"/>${h.c}<rect x="0" y="0" width="40" height="46" fill="url(#gl-${id})"/></g><path d="${SHIELD_IN}" fill="none" stroke="${INK}" stroke-width="1.1"/></svg>` };
 const tablet = (emb, cls = '') => `<svg class="pin tablet ${cls}" viewBox="0 0 40 46"><path d="${TABLET}" fill="${PAR}" stroke="${INK}" stroke-width="2.6"/><path d="${TABLET_IN}" fill="none" stroke="${INK}" stroke-width=".9" opacity=".7"/>${EMB[emb] || EMB.cave}</svg>`;
@@ -194,15 +197,15 @@ const seal = (txt, size = 17) => `<svg class="pin seal" viewBox="0 0 32 32"><pat
 const ICON = {
  town: id => HER[id] ? `<img class="pin crestimg" src="pin-${id}.webp" alt="">` : crest(id),
  locked: id => HER[id] ? `<img class="pin crestimg faded" src="pin-${id}.webp" alt="">` : crest(id, true),
- site: id => tablet(SITE_EMB(id)),
- heard: seal('?'),
- hidden: `<svg class="pin tablet ghost" viewBox="0 0 40 46"><path d="${TABLET}" fill="rgba(236,217,168,.35)" stroke="${INK}" stroke-width="2" stroke-dasharray="4 3"/><text x="20" y="32" text-anchor="middle" font-size="11" fill="${INK}" font-family="IM Fell English SC, Georgia, serif">DM</text></svg>`,
- party: `<svg class="pin party" viewBox="0 0 40 52"><circle cx="20" cy="26" r="15" fill="none" stroke="#9b1c12" stroke-width="2" opacity=".6"><animate attributeName="r" values="12;19;12" dur="2.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".7;0;.7" dur="2.6s" repeatCount="indefinite"/></circle><path d="M20 3l12 23-12 23L8 26z" fill="#9b1c12" stroke="${PAR}" stroke-width="2.4" stroke-linejoin="round"/><path d="M20 3l12 23-12 23L8 26z" fill="none" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/><path d="M20 10v32" stroke="#d76a52" stroke-width="1" opacity=".8"/></svg>`,
- tavern: tablet('tankard'),
- stones: `<svg class="pin tablet stonesmk" viewBox="0 0 40 46"><circle cx="20" cy="26" r="17" fill="rgba(155,28,18,.28)"><animate attributeName="r" values="14;20;14" dur="2.4s" repeatCount="indefinite"/></circle><path d="${TABLET}" fill="${PAR}" stroke="#7a140b" stroke-width="2.6"/><path d="${TABLET_IN}" fill="none" stroke="${INK}" stroke-width=".9" opacity=".7"/>${EMB.stones}</svg>`,
- sled: tablet('sled', 'small'),
+ site: id => art(SITE_ART(id)),
+ heard: art('seal'),
+ hidden: art('hidden', '', '<b>DM</b>'),
+ party: art('party', '', '<i class="pulse"></i>'),
+ tavern: art('tankard'),
+ stones: art('stones', 'stonesmk', '<i class="pulse"></i>'),
+ sled: art('sled', 'small'),
 };
-const QICON = n => `<svg class="pin quest" viewBox="0 0 34 34"><path d="M17 1.5l3.2 10.3L30.5 17l-10.3 3.2L17 32.5l-3.2-12.3L3.5 17l10.3-5.2z" fill="#d6ad55" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.5 7.5l4.5 4.5M26.5 7.5L22 12M7.5 26.5l4.5-4.5M26.5 26.5L22 22" stroke="#d6ad55" stroke-width="1.6" stroke-linecap="round"/><text x="17" y="22.5" text-anchor="middle" font-size="15" fill="${INK}" font-family="IM Fell English, Georgia, serif">!</text>${n > 1 ? `<circle cx="28" cy="6" r="5.6" fill="#8c1d12" stroke="${PAR}" stroke-width="1.2"/><text x="28" y="9.4" text-anchor="middle" font-size="9" fill="#f2cfb2" font-family="Georgia, serif">${n}</text>` : ''}</svg>`;
+const QICON = n => art('quest', '', n > 1 ? `<b class="n">${n}</b>` : '');
 const pin = (x, y, html, label, fn) => { const m = L.marker(ll(x, y), { icon: L.divIcon({ className: '', html, iconSize: [0, 0] }) }).addTo(pinLayer); if (fn) m.on('click', e => { L.DomEvent.stopPropagation(e); fn(e); if (!routing && !pickMode && !painting && drawer.classList.contains('open')) focusPx(x, y) });
   if (label) L.marker(ll(x, y), { icon: L.divIcon({ className: '', html: `<div class="lbl">${esc(label)}</div>`, iconSize: [0, 0] }), interactive: false }).addTo(pinLayer); return m };
 

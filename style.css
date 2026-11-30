@@ -100,6 +100,20 @@ button.on{background:radial-gradient(circle at 40% 35%,#a8261a,var(--wax) 60%,va
 .pin.seal{width:30px;height:30px;transform:translate(-15px,-15px)}
 .pin.quest{width:22px;height:22px;transform:translate(9px,-27px)}
 .pin.party{width:30px;height:39px;transform:translate(-15px,-20px)}
+/* painted pins */
+.pin.art{display:block;position:relative;width:32px;height:36px;transform:translate(-16px,-19px)}
+.pin.art img{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.pin.art.small{width:25px;height:28px;transform:translate(-12px,-15px)}
+.pin.art.seal{width:30px;height:30px;transform:translate(-15px,-15px)}
+.pin.art.quest{width:24px;height:25px;transform:translate(8px,-29px)}
+.pin.art.party{width:28px;height:38px;transform:translate(-14px,-30px)}
+.pin.art.hidden{filter:none;opacity:.7}
+.pin.art.hidden b{position:absolute;z-index:2;inset:0;display:grid;place-items:center;padding-top:5px;font:11px 'IM Fell English SC',Georgia,serif;color:#2b1d12}
+.pin.art .n{position:absolute;z-index:2;right:-6px;top:-5px;min-width:13px;height:13px;border-radius:7px;background:#8c1d12;border:1.2px solid #f6efdc;color:#f2cfb2;font:9px/11px Georgia,serif;text-align:center}
+.pin.art .pulse{position:absolute;left:50%;top:58%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid rgba(155,28,18,.7);animation:pinPulse 2.6s ease-out infinite}
+.pin.art.stonesmk .pulse{top:55%;width:30px;height:30px;margin:-15px 0 0 -15px;border:0;background:rgba(155,28,18,.32)}
+@keyframes pinPulse{0%{transform:scale(.8);opacity:.85}100%{transform:scale(1.7);opacity:0}}
+@media(prefers-reduced-motion:reduce){.pin.art .pulse{animation:none;opacity:.4}}
 .leaflet-marker-icon:hover .pin{filter:drop-shadow(0 0 4px rgba(255,235,190,.95)) drop-shadow(0 2px 2px rgba(20,10,0,.55))}
 .lbl{font:15px "IM Fell English",serif;color:#1d1208;white-space:nowrap;transform:translate(-50%,14px);pointer-events:none;
  text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 5px rgba(255,255,255,.9),0 0 8px rgba(255,255,255,.7)}
@@ -318,3 +332,16 @@ input,select,textarea{background:#fffdf6;border-color:#c9b78c}
  #clock{padding:4px 34px 5px}#clock .d{font-size:17px}#clock .s{font-size:12px}
  #drawer{width:min(440px,60vw)}
 }
+
+/* ================= painted ornaments (orn/*.webp) ================= */
+:root{--orn:url(orn/divider.webp);--band:url(orn/band.webp);--cTL:url(orn/corner-tl.webp);--cTR:url(orn/corner-tr.webp);--cBL:url(orn/corner-bl.webp);--cBR:url(orn/corner-br.webp)}
+.card::after{background:var(--cTL) -3px -3px/46px auto no-repeat,var(--cTR) calc(100% + 3px) -3px/46px auto no-repeat,var(--cBL) -3px calc(100% + 3px)/46px auto no-repeat,var(--cBR) calc(100% + 3px) calc(100% + 3px)/46px auto no-repeat}
+#trip::after{background:var(--cTL) -3px -3px/40px auto no-repeat,var(--cTR) calc(100% + 3px) -3px/40px auto no-repeat,var(--cBL) -3px calc(100% + 3px)/40px auto no-repeat,var(--cBR) calc(100% + 3px) calc(100% + 3px)/40px auto no-repeat}
+#clock::after,#bar::after,#toastEl::after,#sync::after{background:none}
+#clock::after{background:var(--flk) 4px 50%/14px 14px no-repeat,var(--flk) calc(100% - 4px) 50%/14px 14px no-repeat}
+#drawer h2::after{width:260px;max-width:100%;height:24px;margin-top:8px;background:var(--orn) left center/contain no-repeat}
+#drawer{background:var(--band) 9px 0/26px 56px repeat-y,var(--paper),var(--mottle),linear-gradient(90deg,var(--parch3),var(--parch2) 3%,var(--parch) 12%,var(--parch) 94%,var(--parch2));background-attachment:local,local,local,local;padding-left:50px}
+#tb>.entry.dc>p:first-of-type::first-letter,#drawer>.entry.dc>p:first-of-type::first-letter,#drawer>p:first-of-type::first-letter{
+ width:1.05em;text-align:center;padding:.2em .14em .14em;margin:4px 12px 0 0;color:var(--lapis);text-shadow:0 1px 0 rgba(255,255,255,.6);
+ background:url(orn/dropcap.webp) center/100% 100% no-repeat;border:0;box-shadow:none}
+@media(max-width:600px),(max-height:500px){#drawer{background-position:5px 0,0 0,0 0,0 0;padding-left:40px}}
