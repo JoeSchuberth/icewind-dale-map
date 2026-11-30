@@ -46,7 +46,7 @@ const DEF = {
   party: null, loc: {}, pins: [], quests: {},
   stones: { status: 'Awakened — Thruun loose', text: STONES_TXT },
   hag: {
-    'caer-dineval': { name: 'The Hag & The Hound: On the Rocks', ms: [["Site leased from Sheriff Roark Thistlebeard (S13)", 1], ["Brand partnership with Oak Locke of Outlander Outfitters (S22)", 1], ["Good Mead miners arrive to work the rebuild (S23)", 1], ["Site cleared", 1], ["Crew housing", 0], ["Cellars dug", 0], ["Frames raised", 0], ["Walls up", 0], ["Roofs on", 0], ["Brew hall vats installed", 0], ["Dry stores for grain, hops and honey", 0], ["Sled yard and kennels", 0], ["Loading yard and shipping depot", 0], ["Kitchen", 0], ["Tavern hall", 0], ["Guest rooms", 0], ["Soft opening", 0], ["Grand opening", 0], ["Town wall: trenches dug, stone delivered", 0], ["Town wall: low stone wall and timber gates", 0], ["Town wall: stone gatehouses", 0], ["Town wall: towers", 0]] },
+    'caer-dineval': { name: 'The Hag & The Hound: On the Rocks', ms: [["Site leased from Sheriff Roark Thistlebeard (S13)", 1], ["Brand partnership with Oak Locke of Outlander Outfitters (S22)", 1], ["Good Mead miners arrive to work the rebuild (S23)", 1], ["Site cleared", 1], ["Crew housing", 0], ["Cellars dug", 0], ["Frames raised", 0], ["Walls up", 0], ["Roofs on", 0], ["Brew hall vats installed", 0], ["Dry stores for grain, hops and honey", 0], ["Sled yard and kennels", 0], ["Loading yard and shipping depot", 0], ["Kitchen", 0], ["Tavern hall", 0], ["Guest rooms", 0], ["Soft opening", 0], ["Grand opening", 0], ["Town wall: wall line surveyed and staked", 0], ["Town wall: trenches dug, stone delivered", 0], ["Town wall: low stone wall and timber gates", 0], ["Town wall: stone gatehouses", 0], ["Town wall: towers", 0]] },
     targos: { name: 'The Hag & The Hound: On the Water', ms: [["Torvald Brask takes over the Luskan Arms to rebuild it (S27)", 1], ["Rubble cleared, ceiling shored", 0], ["Hall, bar and kitchen", 0], ["Rooms upstairs", 0], ["Reopened as On the Water", 0]] }
   },
   terrain: {},
@@ -341,7 +341,7 @@ function openHag(id) { openText(S.hag[id].name, '', hagHTML(id));
 const VZ = {
   rocks: [['site', /site cleared/i, 'Site cleared'], ['housing', /housing/i, 'Crew housing'], ['cellar', /cellar/i, 'Cellars'], ['frame', /frame/i, 'Frames'], ['walls', /walls up|walls and roof/i, 'Walls'], ['roof', /roof/i, 'Roof'],
     ['brew', /brew hall|brewhouse/i, 'Brew hall vats'], ['stores', /dry stores|granary/i, 'Dry stores'], ['sled', /sled yard|kennel/i, 'Sled yard and kennels'], ['yard', /loading|depot/i, 'Loading yard and shipping depot'], ['kitchen', /kitchen/i, 'Kitchen'], ['hall', /tavern hall/i, 'Tavern hall'], ['rooms', /guest rooms/i, 'Guest rooms'], ['soft', /soft opening/i, 'Soft opening'], ['grand', /grand opening/i, 'Grand opening']],
-  wall: [['ditch', /trench/i, 'Trenches dug, stone delivered'], ['north', /low stone wall/i, 'Low stone wall and timber gates'], ['gate', /gatehouse/i, 'Stone gatehouses'], ['towers', /towers/i, 'Towers']],
+  wall: [['survey', /surveyed|staked/i, 'Wall line surveyed and staked'], ['ditch', /trench/i, 'Trenches dug, stone delivered'], ['north', /low stone wall/i, 'Low stone wall and timber gates'], ['gate', /gatehouse/i, 'Stone gatehouses'], ['towers', /towers/i, 'Towers']],
   water: [['rubble', /rubble|ceiling/i, 'Rubble cleared, ceiling shored'], ['hall', /hall|bar/i, 'Hall, bar and kitchen'], ['rooms', /rooms/i, 'Rooms upstairs'], ['open', /reopen/i, 'Reopened as On the Water']]
 };
 function vzState(id, list) {
@@ -598,11 +598,15 @@ function vzRocksStage(st) {
   for (const [k] of VZ.rocks) if (st[k] !== 'done') return IMG[k] || 'final';
   return 'final' }
 
-function vzWaterStage(st) { if (st.open === 'done') return 'final';
-  let n = 1; for (const [k, key] of [[2, 'rubble'], [3, 'hall'], [4, 'rooms']]) { if (st[key] === 'done') n = k; else break } return n }
+function vzWaterStage(st) {
+  const IMG = { rubble: 2, hall: 3, rooms: 4, open: 'final' };
+  for (const [k] of VZ.water) if (st[k] !== 'done') return IMG[k] || 'final';
+  return 'final' }
 
-function vzWallStage(st) { if (st.towers === 'done') return 'final';
-  let n = 1; for (const [k, key] of [[2, 'ditch'], [3, 'north'], [4, 'gate']]) { if (st[key] === 'done') n = k; else break } return n }
+function vzWallStage(st) {
+  const IMG = { survey: 1, ditch: 2, north: 3, gate: 4, towers: 'final' };
+  for (const [k] of VZ.wall) if (st[k] !== 'done') return IMG[k] || 'final';
+  return 'final' }
 
 function openVentures(i = 0) {
   const cap = (n, done) => `<div class="vz-cap">${n ? `Under way: ${esc(n)}` : esc(done)}</div>`;
