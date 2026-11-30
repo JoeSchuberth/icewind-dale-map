@@ -593,9 +593,10 @@ function vzImg(kind, n, fallback) { const id = 'vzi' + (++vzSeq); VZFB[id] = fal
   return `<div class="vz vz-art" id="${id}"><img src="ventures/${kind}-${n}.webp" alt="The Hag &amp; The Hound, ${n === 'final' ? 'finished' : 'blueprint stage ' + n}"></div>` }
 function vzBind(root) { root.querySelectorAll('.vz-art').forEach(d => { const im = d.querySelector('img'); if (!im) return;
   im.onerror = () => { d.innerHTML = VZFB[d.id] || ''; d.classList.remove('vz-art') }; im.onclick = () => openViewer(im.src, 'The Hag & The Hound') }) }
-function vzRocksStage(st) { if (st.grand === 'done') return 'final';
-  const G = [[1, ['site']], [2, ['cellar']], [3, ['frame']], [4, ['walls']], [5, ['brew']], [6, ['sled']], [7, ['kitchen']], [8, ['soft']]];
-  let n = 1; for (const [k, keys] of G) { if (keys.every(x => st[x] === 'done')) n = k; else break } return n }
+function vzRocksStage(st) {
+  const IMG = { site: 1, housing: 1, cellar: 2, frame: 3, walls: 4, roof: 4, brew: 5, stores: 5, sled: 6, yard: 6, kitchen: 7, hall: 7, rooms: 7, soft: 8, grand: 'final' };
+  for (const [k] of VZ.rocks) if (st[k] !== 'done') return IMG[k] || 'final';
+  return 'final' }
 
 function vzWaterStage(st) { if (st.open === 'done') return 'final';
   let n = 1; for (const [k, key] of [[2, 'rubble'], [3, 'hall'], [4, 'rooms']]) { if (st[key] === 'done') n = k; else break } return n }
