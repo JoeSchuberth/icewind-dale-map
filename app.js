@@ -93,7 +93,7 @@ const fitMin = () => { map.setMinZoom(Math.ceil(coverZoom() * 4) / 4); if (map.g
 // open on Ten-Towns, where the campaign lives, leaving room for the toolbar and weather card
 const TEN = [[H - 1450, 800], [H - 820, 1580]];
 const homeView = (anim) => map.fitBounds(TEN, map.getSize().x < 600 ? { paddingTopLeft: [10, 70], paddingBottomRight: [10, 150], animate: anim } : { paddingTopLeft: [250, 60], paddingBottomRight: [60, 90], animate: anim });
-fitMin(); homeView(false);
+fitMin(); if (map.getSize().x < 600) map.setView(ll(1135, 1165), -0.75, { animate: false }); else homeView(false);
 addEventListener('resize', () => setTimeout(fitMin, 50));
 // bring a pin into the open part of the screen beside the drawer, zooming in a little if it is far out
 function focusPx(x, y, minZ = -0.25) {
@@ -127,9 +127,10 @@ function drawTime() {
   const L_ = lightNow(); nightImg.setOpacity(L_.phase === 'night' ? 1 : L_.phase === 'dusk' ? .5 : 0);
   document.body.classList.toggle('isnight', L_.phase === 'night');
 }
+document.getElementById('wx').addEventListener('click', e => { if (innerWidth < 600 && !e.target.closest('details')) document.getElementById('wx').classList.toggle('open') });
 function drawWx() {
   const w = S.weather, e = WX[w.id], pace = S.travel.usePace ? S.travel.pace[w.id] : 1;
-  $('#wxn').textContent = e.n;
+  $('#wxn').textContent = e.n; $('#wxn').dataset.t = `${e.t}°F · ${Math.max(1, Math.round(w.left / 60))} h`;
   $('#wxc').innerHTML = [`${e.t}°F`, esc(e.w), `≈ ${Math.max(1, Math.round(w.left / 60))} h left`, pace < 1 ? `Travel ×${pace}` : 'Normal pace'].map(t => `<span class="chip">${t}</span>`).join('');
   $('#wxl').textContent = lightNow().text;
   $('#wxe').innerHTML = e.e.map(x => `<li>${esc(x)}</li>`).join('');
