@@ -6,6 +6,20 @@ const API = 'https://api.jsonbin.io/v3/b/';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
+// block markdown from the Discord recaps: paragraphs, bullet lists, headings, quotes, bold, italic, underline, strike
+const mdi = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/__(.+?)__/g, '<u>$1</u>').replace(/~~(.+?)~~/g, '<s>$1</s>').replace(/(^|[^*\w])\*(?!\s)(.+?)\*(?!\w)/g, '$1<i>$2</i>').replace(/(^|[^_\w])_(?!\s)(.+?)_(?!\w)/g, '$1<i>$2</i>');
+const mdb = src => { const out = []; let para = [], list = null;
+  const flushP = () => { if (para.length) { out.push(`<p>${para.map(mdi).join('\n')}</p>`); para = [] } };
+  const flushL = () => { if (list) { out.push(`<${list.t}>${list.items.map(i => `<li>${mdi(i)}</li>`).join('')}</${list.t}>`); list = null } };
+  for (const raw of String(src || '').replace(/\r/g, '').split('\n')) { const line = raw.replace(/\s+$/, '');
+    let m;
+    if (!line.trim()) { flushP(); flushL(); continue }
+    if ((m = line.match(/^\s*(?:[-•*]|•)\s+(.*)$/))) { flushP(); if (!list || list.t !== 'ul') { flushL(); list = { t: 'ul', items: [] } } list.items.push(m[1]); continue }
+    if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) { flushP(); if (!list || list.t !== 'ol') { flushL(); list = { t: 'ol', items: [] } } list.items.push(m[1]); continue }
+    if ((m = line.match(/^#{1,6}\s+(.*)$/))) { flushP(); flushL(); out.push(`<h5 class="mdh">${mdi(m[1])}</h5>`); continue }
+    if ((m = line.match(/^>\s?(.*)$/))) { flushP(); flushL(); out.push(`<blockquote>${mdi(m[1])}</blockquote>`); continue }
+    flushL(); para.push(line) }
+  flushP(); flushL(); return out.join('') };
 const clone = o => JSON.parse(JSON.stringify(o));
 const short = t => String(t).replace(/\s*\(Session[^)]*\)/, '');
 
@@ -295,7 +309,7 @@ function compute(fit) {
 const drawer = $('#drawer');
 const close = () => { drawer.classList.remove('open'); if (selRoute !== null) { selRoute = null; render() } };
 function openText(title, txt, html = '') { drawer.innerHTML = `<button class="x" aria-label="Close">✕</button><h2 class="fell">${esc(title)}</h2>${txt ? `<p>${esc(txt)}</p>` : ''}${html}`; drawer.querySelector('.x').onclick = close; drawer.classList.add('open'); drawer.scrollTop = 0; return drawer }
-const qHTML = q => `<div class="entry"><h4>${esc(short(q.title))}</h4><div class="row">${q.tags.filter(t => !(q.open === false && t.includes('Active'))).map(t => `<span class="chip">${esc(t)}</span>`).join(' ')}${q.open === false ? ' <span class="chip">✅ Closed</span>' : ''}</div><p>${md(q.md)}</p></div>`;
+const qHTML = q => `<div class="entry"><h4>${esc(short(q.title))}</h4><div class="row">${q.tags.filter(t => !(q.open === false && t.includes('Active'))).map(t => `<span class="chip">${esc(t)}</span>`).join(' ')}${q.open === false ? ' <span class="chip">✅ Closed</span>' : ''}</div>${mdb(q.md)}</div>`;
 const POP = { 'bryn-shander': 1200, targos: 1000, easthaven: 750, termalaine: 600, 'caer-konig': 150, bremen: 150, 'good-mead': 100, lonelywood: 100, 'caer-dineval': 100, 'dougans-hole': 50 };
 function townHead(l) { const pop = l.pop || (POP[l.id] ? 'About ' + POP[l.id].toLocaleString() : '');
   return `<div class="townhead">${HER[l.id] ? `<img src="crest-${l.id}.webp" alt="Crest of ${esc(l.name)}">` : ''}<div><div class="muted">Town</div><h2 class="fell">${esc(l.name)}</h2>
@@ -313,11 +327,11 @@ function openLoc(id) {
   if (!DM && l.state === 'locked') { drawer.innerHTML = `<button class="x" aria-label="Close">✕</button>${townHead(l)}`; drawer.querySelector('.x').onclick = close; drawer.classList.add('open'); drawer.scrollTop = 0; return }
   if (!DM && l.state === 'heard') return openText(l.name, '', `<span class="chip" style="color:#8c1d12;border-color:#9b1c12">Heard of, not visited</span><p>${esc(l.heard || '')}</p>`);
   const qs = quests().filter(q => q.at === id);
-  const tabs = [['Overview', () => `${l.state !== 'visited' ? `<span class="chip">${esc(l.state)}</span>` : ''}${l.speaker && l.kind !== 'town' ? `<div class="entry"><h4>Speaker</h4><p>${esc(l.speaker)}</p></div>` : ''}<div class="entry"><p>${md(l.summary || l.heard || '')}</p>${pic(l.img, l.name)}<div class="row">${(l.sessions || []).map(s => `<span class="chip">S${s}</span>`).join(' ')}</div></div>`]];
+  const tabs = [['Overview', () => `${l.state !== 'visited' ? `<span class="chip">${esc(l.state)}</span>` : ''}${l.speaker && l.kind !== 'town' ? `<div class="entry"><h4>Speaker</h4><p>${esc(l.speaker)}</p></div>` : ''}<div class="entry">${mdb(l.summary || l.heard || '')}${pic(l.img, l.name)}<div class="row">${(l.sessions || []).map(s => `<span class="chip">S${s}</span>`).join(' ')}</div></div>`]];
   if (l.townMap) tabs.push(['Map', () => `<div class="entry"><a href="#" class="tm" aria-label="Open full-size map"><img src="${esc(l.townMap)}" alt="Map of ${esc(l.name)}" style="width:100%;border-radius:10px;display:block"></a><p class="muted" style="margin-top:6px">Tap the map to view it full screen.</p></div>`]);
-  if (l.places && l.places.length) tabs.push(['Places', () => l.places.map(p => `<div class="entry"><h4>${esc(p.name)}</h4><p>${md(p.md)}</p>${pic(p.img, p.name)}</div>`).join('')]);
-  if (l.npcs && l.npcs.length) tabs.push(['People', () => l.npcs.map(p => `<div class="entry"><h4>${esc(p.header)}</h4><p>${md(p.md)}</p>${pic(p.img, p.header, 'npc')}</div>`).join('')]);
-  const hist = histFor(l); if (hist.length) tabs.push(['Our story', () => hist.slice().reverse().map(s => `<div class="entry"><h4>Session ${s.session}: ${esc(s.title)}</h4><p>${md(s.md)}</p></div>`).join('')]);
+  if (l.places && l.places.length) tabs.push(['Places', () => l.places.map(p => `<div class="entry"><h4>${esc(p.name)}</h4>${mdb(p.md)}${pic(p.img, p.name)}</div>`).join('')]);
+  if (l.npcs && l.npcs.length) tabs.push(['People', () => l.npcs.map(p => `<div class="entry"><h4>${esc(p.header)}</h4>${mdb(p.md)}${pic(p.img, p.header, 'npc')}</div>`).join('')]);
+  const hist = histFor(l); if (hist.length) tabs.push(['Our story', () => hist.slice().reverse().map(s => `<div class="entry"><h4>Session ${s.session}: ${esc(s.title)}</h4>${mdb(s.md)}</div>`).join('')]);
   if (qs.length) tabs.push(['Quests', () => qs.map(qHTML).join('')]);
   if (DM) tabs.push(dmTab);
   drawer.innerHTML = `<button class="x" aria-label="Close">✕</button>${l.kind === 'town' ? townHead(l) : `<div class="muted">Location</div><h2 class="fell">${esc(l.name)}</h2>`}<div class="tabs">${tabs.map((t, i) => `<button data-i="${i}" class="${i ? '' : 'on'}">${t[0]}</button>`).join('')}</div><div id="tb"></div>`;

@@ -248,3 +248,9 @@ input,select,textarea{background:#fffdf6;border-color:#c9b78c}
 
 .entry img.pic{display:block;width:100%;height:auto;margin:10px 0 2px;border:1px solid #3a2617;border-radius:6px;cursor:zoom-in;box-shadow:0 2px 8px rgba(40,25,10,.25)}
 .entry img.pic.npc{width:min(100%,320px)}
+
+.entry ul,.entry ol{margin:4px 0 10px;padding-left:22px;color:var(--ink);font-size:16px}
+.entry li{margin:0 0 6px;line-height:1.45}
+.entry li::marker{color:var(--rubric)}
+.entry h5.mdh{font:400 19px/1.2 "IM Fell English",Georgia,serif;color:var(--rubric);margin:14px 0 6px}
+.entry blockquote{margin:6px 0 10px;padding:2px 0 2px 12px;border-left:3px solid var(--gold);font-style:italic;color:var(--ink)}
