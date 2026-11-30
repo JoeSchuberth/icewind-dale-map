@@ -329,8 +329,9 @@ function openLoc(id) {
   drawer.querySelectorAll('[data-i]').forEach(b => b.onclick = () => show(+b.dataset.i)); drawer.querySelector('.x').onclick = close; show(0); drawer.classList.add('open'); drawer.scrollTop = 0;
 }
 function openViewer(src, name) { const v = $('#viewer'); v.innerHTML = `<button class="x" aria-label="Close map" style="position:fixed;top:12px;right:12px;z-index:3">✕</button><img src="${esc(src)}" alt="Map of ${esc(name)}" style="width:100%;max-width:1400px;display:block;margin:0 auto">`; v.style.display = 'block'; const im = v.querySelector('img'); im.style.cursor = 'zoom-in'; im.onclick = () => { const z = im.style.maxWidth === 'none'; im.style.maxWidth = z ? '1400px' : 'none'; im.style.width = z ? '100%' : 'auto'; im.style.cursor = z ? 'zoom-in' : 'zoom-out' }; v.querySelector('.x').onclick = () => { v.style.display = 'none' } }
-function hagHTML(id) { const h = S.hag[id], d = h.ms.filter(m => m[1]).length, p = Math.round(d / h.ms.length * 100);
-  return `<div class="prog"><i style="width:${p}%"></i></div><div class="muted">${p}% · ${d} of ${h.ms.length} milestones</div><ul class="ms">${h.ms.map((m, i) => DM ? `<li><label class="chk"><input type="checkbox" data-ms="${i}" ${m[1] ? 'checked' : ''}> ${esc(m[0])}</label></li>` : `<li class="${m[1] ? 'done' : ''}">${m[1] ? '✔' : '○'} ${esc(m[0])}</li>`).join('')}</ul>${DM ? '<div class="f"><input id="msNew" placeholder="Add a milestone"></div><div class="btns"><button id="msAdd">Add milestone</button></div>' : ''}` }
+function hagHTML(id, keep = () => true, strip = '') { const h = S.hag[id], all = h.ms.map((m, i) => [m, i]).filter(([m]) => keep(m)), d = all.filter(([m]) => m[1]).length, p = all.length ? Math.round(d / all.length * 100) : 0;
+  const nm = m => esc(strip ? m[0].replace(strip, '') : m[0]);
+  return `<div class="prog"><i style="width:${p}%"></i></div><div class="muted">${p}% · ${d} of ${all.length} milestones</div><ul class="ms">${all.map(([m, i]) => DM ? `<li><label class="chk"><input type="checkbox" data-ms="${i}" ${m[1] ? 'checked' : ''}> ${nm(m)}</label></li>` : `<li class="${m[1] ? 'done' : ''}">${m[1] ? '✔' : '○'} ${nm(m)}</li>`).join('')}</ul>${DM ? '<div class="f"><input id="msNew" placeholder="Add a milestone"></div><div class="btns"><button id="msAdd">Add milestone</button></div>' : ''}` }
 function openHag(id) { openText(S.hag[id].name, '', hagHTML(id));
   if (DM) { drawer.querySelectorAll('[data-ms]').forEach(c => c.onchange = () => { S.hag[id].ms[+c.dataset.ms][1] = c.checked ? 1 : 0; changed(); openHag(id) });
     $('#msAdd').onclick = () => { const v = $('#msNew').value.trim(); if (v) { S.hag[id].ms.push([v, 0]); changed(); openHag(id) } } } }
@@ -608,19 +609,22 @@ function vzWallStage(st) {
   for (const [k] of VZ.wall) if (st[k] !== 'done') return IMG[k] || 'final';
   return 'final' }
 
+const WALLRE = /^Town wall:\s*/i;
 function openVentures(i = 0) {
   const cap = (n, done) => `<div class="vz-cap">${n ? `Under way: ${esc(n)}` : esc(done)}</div>`;
   const tabs = [
-    ['On the Rocks', 'caer-dineval', () => { const a = vzState('caer-dineval', VZ.rocks), w = vzState('caer-dineval', VZ.wall);
-      return `${vzImg('rocks', vzRocksStage(a.st), vzRocks(a.st, a.nextKey))}${cap(a.next, 'Open for business')}${vzImg('wall', vzWallStage(w.st), vzWall(w.st))}${cap(w.next && 'the ' + w.next.toLowerCase(), 'The town wall is complete')}${S.hag['caer-dineval'] ? hagHTML('caer-dineval') : ''}` }],
+    ['On the Rocks', 'caer-dineval', () => { const a = vzState('caer-dineval', VZ.rocks);
+      return `${vzImg('rocks', vzRocksStage(a.st), vzRocks(a.st, a.nextKey))}${cap(a.next, 'Open for business')}${S.hag['caer-dineval'] ? hagHTML('caer-dineval', m => !WALLRE.test(m[0])) : ''}` }],
     ['On the Water', 'targos', () => { const a = vzState('targos', VZ.water);
       return `${vzImg('water', vzWaterStage(a.st), vzWater(a.st, a.nextKey))}${cap(a.next, 'Open for business')}${S.hag.targos ? hagHTML('targos') : ''}` }],
+    ['Town wall', 'caer-dineval', () => { const w = vzState('caer-dineval', VZ.wall);
+      return `${vzImg('wall', vzWallStage(w.st), vzWall(w.st))}${cap(w.next, 'The town wall is complete')}${S.hag['caer-dineval'] ? hagHTML('caer-dineval', m => WALLRE.test(m[0]), WALLRE) : ''}` }, 'Town wall: '],
     ['Trade route', null, () => { const rs = S.routes.filter(r => DM || r.status !== 'hidden');
       return `<div class="vz">${vzRoutes(rs)}</div>${rs.map(r => `<div class="entry"><h4>${esc(r.name)}</h4><span class="chip">${esc({ active: 'Running', proposed: 'Planned', disrupted: 'Disrupted', hidden: 'Hidden' }[r.status] || r.status)}</span>${r.text ? `<p style="margin-top:6px">${esc(r.text)}</p>` : ''}</div>`).join('')}` }]];
   openText('The Hag & The Hound', '', `${VZDEFS}<div class="tabs">${tabs.map((t, j) => `<button data-v="${j}">${t[0]}</button>`).join('')}</div><div id="vb"></div>`);
   const vb = drawer.querySelector('#vb'), show = j => { const [, id, html] = tabs[j]; vb.innerHTML = html(); vzBind(vb); drawer.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', +b.dataset.v === j));
     if (DM && id && S.hag[id]) { vb.querySelectorAll('[data-ms]').forEach(c => c.onchange = () => { S.hag[id].ms[+c.dataset.ms][1] = c.checked ? 1 : 0; changed(); show(j) });
-      const add = vb.querySelector('#msAdd'); if (add) add.onclick = () => { const v = vb.querySelector('#msNew').value.trim(); if (v) { S.hag[id].ms.push([v, 0]); changed(); show(j) } } } };
+      const add = vb.querySelector('#msAdd'); if (add) add.onclick = () => { const v = vb.querySelector('#msNew').value.trim(); if (v) { S.hag[id].ms.push([(tabs[j][3] || '') + v, 0]); changed(); show(j) } } } };
   drawer.querySelectorAll('[data-v]').forEach(b => b.onclick = () => show(+b.dataset.v)); show(i);
 }
 $('#bVen').onclick = () => openVentures(0);
