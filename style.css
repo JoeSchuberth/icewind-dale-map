@@ -182,7 +182,7 @@ body.tv #wx{bottom:20px;width:350px}
 a{color:var(--lapis)}
 
 /* illuminated drop capital on the first paragraph of a page */
-#tb>.entry:first-child>p:first-of-type::first-letter,#drawer>p:first-of-type::first-letter{
+#tb>.entry.dc>p:first-of-type::first-letter,#drawer>.entry.dc>p:first-of-type::first-letter,#drawer>p:first-of-type::first-letter{
  float:left;font:400 3.1em/.82 "IM Fell English",Georgia,serif;color:#eef3fa;padding:9px 9px 6px;margin:5px 10px 0 0;
  background:radial-gradient(circle at 35% 30%,#4a6fae,var(--lapis) 60%,#1e3560);border:2px solid var(--gold);
  box-shadow:0 0 0 1px var(--gold2),inset 0 0 0 1px rgba(255,255,255,.25),0 2px 3px rgba(60,40,10,.35);text-shadow:0 1px 0 #142544}
@@ -276,3 +276,31 @@ input,select,textarea{background:#fffdf6;border-color:#c9b78c}
  .tabs::-webkit-scrollbar{display:none}
  .tabs button{padding:6px 10px;font-size:14.5px;min-height:36px}
 }
+
+/* ---- panels pass ---- */
+.facts dd .note{display:block;font-size:.88em;font-style:italic;color:var(--ink3);line-height:1.25}
+.entry img.pic.wide{width:100%;max-height:240px;object-fit:cover}
+.entry img.pic.side{float:right;width:132px;max-height:176px;object-fit:cover;object-position:center 20%;margin:2px 0 8px 14px}
+.entry img.pic.side.npc{width:118px;max-height:158px;object-position:center 18%}
+.entry::after{content:"";display:table;clear:both}
+.entry h4+img.pic.side{margin-top:4px}
+.sess{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:10px}
+.sess .muted{font-size:13px;margin-right:4px}
+.sess .chip.sc{cursor:pointer;min-height:28px;padding:0 8px;font:13px "EB Garamond",Georgia,serif;transition:background .15s,color .15s}
+.sess .chip.sc:hover,.sess .chip.sc:focus-visible{background:var(--rubric);color:#fbf3e2;border-color:var(--rubric)}
+/* content eases in when a tab or panel opens */
+@keyframes tbIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#tb>*,#vb>*{animation:tbIn .28s ease both}
+#tb>*:nth-child(2),#vb>*:nth-child(2){animation-delay:.04s}#tb>*:nth-child(3),#vb>*:nth-child(3){animation-delay:.08s}
+.entry img.pic{animation:none;transition:opacity .3s}
+/* the toolbar and clock recenter in the open part of the screen while a panel is up */
+@media(min-width:700px){
+ #bar,#clock{transition:left .3s ease}
+ body.drawer-open #bar,body.drawer-open #clock{left:calc((100vw - min(440px,100vw)) / 2)}
+}
+/* milestone checklists read as a ledger */
+.ms li{display:flex;gap:8px;align-items:baseline;border-bottom:1px dotted rgba(60,40,15,.18);padding:6px 0}
+.ms li.done{color:var(--ink)}
+@media(prefers-reduced-motion:reduce){#tb>*,#vb>*{animation:none}#bar,#clock{transition:none}}
+
+.entry{scroll-margin-top:64px}
