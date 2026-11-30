@@ -255,8 +255,8 @@ input,select,textarea{background:#fffdf6;border-color:#c9b78c}
 .entry h5.mdh{font:400 19px/1.2 "IM Fell English",Georgia,serif;color:var(--rubric);margin:14px 0 6px}
 .entry blockquote{margin:6px 0 10px;padding:2px 0 2px 12px;border-left:3px solid var(--gold);font-style:italic;color:var(--ink)}
 
-/* ---- phone pass ---- */
-@media(max-width:600px){
+/* ---- phone pass (also phones held sideways: short screens) ---- */
+@media(max-width:600px),(max-height:500px){
  #bar{padding:6px 18px;gap:3px}
  #bar button{font-size:0;min-height:42px;padding:4px 2px;line-height:1}
  #bar button::after{content:attr(data-s);font-size:13.5px;letter-spacing:.01em}
@@ -307,3 +307,14 @@ input,select,textarea{background:#fffdf6;border-color:#c9b78c}
 
 /* the last tab can scroll clear of the close button */
 .tabs{padding-right:56px}
+
+/* phone held sideways: keep the HUD slim so the map gets the height */
+@media(max-height:500px) and (min-width:601px){
+ #bar{width:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 4px);padding:6px 26px}
+ #bar button{flex:none;min-height:36px;padding:2px 14px}
+ body.drawer-open #bar,body.drawer-open #wx{opacity:0;pointer-events:none}
+ #bar,#wx{transition:opacity .25s,left .3s}
+ #wx{width:min(330px,40vw);left:max(8px,env(safe-area-inset-left));bottom:calc(max(8px,env(safe-area-inset-bottom)) + 62px)}
+ #clock{padding:4px 34px 5px}#clock .d{font-size:17px}#clock .s{font-size:12px}
+ #drawer{width:min(440px,60vw)}
+}
