@@ -304,3 +304,6 @@ input,select,textarea{background:#fffdf6;border-color:#c9b78c}
 @media(prefers-reduced-motion:reduce){#tb>*,#vb>*{animation:none}#bar,#clock{transition:none}}
 
 .entry{scroll-margin-top:64px}
+
+/* the last tab can scroll clear of the close button */
+.tabs{padding-right:56px}
