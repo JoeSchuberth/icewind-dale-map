@@ -46,7 +46,7 @@ const DEF = {
   party: null, loc: {}, pins: [], quests: {},
   stones: { status: 'Awakened — Thruun loose', text: STONES_TXT },
   hag: {
-    'caer-dineval': { name: 'The Hag & The Hound: On the Rocks', ms: [["Site leased from Sheriff Roark Thistlebeard (S13)", 1], ["Brand partnership with Oak Locke of Outlander Outfitters (S22)", 1], ["Good Mead miners arrive to work the rebuild (S23)", 1], ["Site cleared", 1], ["Crew housing", 0], ["Cellars dug", 0], ["Frames raised", 0], ["Walls up", 0], ["Roofs on", 0], ["Brew hall vats installed", 0], ["Dry stores for grain, hops and honey", 0], ["Sled yard and kennels", 0], ["Loading yard and shipping depot", 0], ["Kitchen", 0], ["Tavern hall", 0], ["Soft opening", 0], ["Guest rooms", 0], ["Grand opening", 0], ["Town wall: trenches dug, stone delivered", 0], ["Town wall: low stone wall and timber gates", 0], ["Town wall: stone gatehouses", 0], ["Town wall: towers", 0]] },
+    'caer-dineval': { name: 'The Hag & The Hound: On the Rocks', ms: [["Site leased from Sheriff Roark Thistlebeard (S13)", 1], ["Brand partnership with Oak Locke of Outlander Outfitters (S22)", 1], ["Good Mead miners arrive to work the rebuild (S23)", 1], ["Site cleared", 1], ["Crew housing", 0], ["Cellars dug", 0], ["Frames raised", 0], ["Walls up", 0], ["Roofs on", 0], ["Brew hall vats installed", 0], ["Dry stores for grain, hops and honey", 0], ["Sled yard and kennels", 0], ["Loading yard and shipping depot", 0], ["Kitchen", 0], ["Tavern hall", 0], ["Guest rooms", 0], ["Soft opening", 0], ["Grand opening", 0], ["Town wall: trenches dug, stone delivered", 0], ["Town wall: low stone wall and timber gates", 0], ["Town wall: stone gatehouses", 0], ["Town wall: towers", 0]] },
     targos: { name: 'The Hag & The Hound: On the Water', ms: [["Torvald Brask takes over the Luskan Arms to rebuild it (S27)", 1], ["Rubble cleared, ceiling shored", 0], ["Hall, bar and kitchen", 0], ["Rooms upstairs", 0], ["Reopened as On the Water", 0]] }
   },
   terrain: {},
@@ -340,7 +340,7 @@ function openHag(id) { openText(S.hag[id].name, '', hagHTML(id));
 // amber chalk outline, and later stages are a faint blueprint.
 const VZ = {
   rocks: [['site', /site cleared/i, 'Site cleared'], ['housing', /housing/i, 'Crew housing'], ['cellar', /cellar/i, 'Cellars'], ['frame', /frame/i, 'Frames'], ['walls', /walls up|walls and roof/i, 'Walls'], ['roof', /roof/i, 'Roof'],
-    ['brew', /brew hall|brewhouse/i, 'Brew hall vats'], ['stores', /dry stores|granary/i, 'Dry stores'], ['sled', /sled yard|kennel/i, 'Sled yard and kennels'], ['yard', /loading|depot/i, 'Loading yard and shipping depot'], ['kitchen', /kitchen/i, 'Kitchen'], ['hall', /tavern hall/i, 'Tavern hall'], ['soft', /soft opening/i, 'Soft opening'], ['rooms', /guest rooms/i, 'Guest rooms'], ['grand', /grand opening/i, 'Grand opening']],
+    ['brew', /brew hall|brewhouse/i, 'Brew hall vats'], ['stores', /dry stores|granary/i, 'Dry stores'], ['sled', /sled yard|kennel/i, 'Sled yard and kennels'], ['yard', /loading|depot/i, 'Loading yard and shipping depot'], ['kitchen', /kitchen/i, 'Kitchen'], ['hall', /tavern hall/i, 'Tavern hall'], ['rooms', /guest rooms/i, 'Guest rooms'], ['soft', /soft opening/i, 'Soft opening'], ['grand', /grand opening/i, 'Grand opening']],
   wall: [['ditch', /trench/i, 'Trenches dug, stone delivered'], ['north', /low stone wall/i, 'Low stone wall and timber gates'], ['gate', /gatehouse/i, 'Stone gatehouses'], ['towers', /towers/i, 'Towers']],
   water: [['rubble', /rubble|ceiling/i, 'Rubble cleared, ceiling shored'], ['hall', /hall|bar/i, 'Hall, bar and kitchen'], ['rooms', /rooms/i, 'Rooms upstairs'], ['open', /reopen/i, 'Reopened as On the Water']]
 };
@@ -594,7 +594,7 @@ function vzImg(kind, n, fallback) { const id = 'vzi' + (++vzSeq); VZFB[id] = fal
 function vzBind(root) { root.querySelectorAll('.vz-art').forEach(d => { const im = d.querySelector('img'); if (!im) return;
   im.onerror = () => { d.innerHTML = VZFB[d.id] || ''; d.classList.remove('vz-art') }; im.onclick = () => openViewer(im.src, 'The Hag & The Hound') }) }
 function vzRocksStage(st) { if (st.grand === 'done') return 'final';
-  const G = [[1, ['site', 'housing']], [2, ['cellar']], [3, ['frame']], [4, ['walls', 'roof']], [5, ['brew', 'stores']], [6, ['sled', 'yard']], [7, ['kitchen', 'hall']], [8, ['rooms']]];
+  const G = [[1, ['site']], [2, ['cellar']], [3, ['frame']], [4, ['walls']], [5, ['brew']], [6, ['sled']], [7, ['kitchen']], [8, ['soft']]];
   let n = 1; for (const [k, keys] of G) { if (keys.every(x => st[x] === 'done')) n = k; else break } return n }
 
 function vzWaterStage(st) { if (st.open === 'done') return 'final';
