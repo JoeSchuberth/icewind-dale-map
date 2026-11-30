@@ -245,3 +245,6 @@ input,select,textarea{background:#fffdf6;border-color:#c9b78c}
 .vz-key .k-run{box-shadow:0 0 0 4px rgba(197,138,31,.55)}
 .vz-key .k-plan{border-top-style:dashed;border-top-width:3px}
 .vz-key .k-dis{border-top:5px dashed #9b2318}
+
+.entry img.pic{display:block;width:100%;height:auto;margin:10px 0 2px;border:1px solid #3a2617;border-radius:6px;cursor:zoom-in;box-shadow:0 2px 8px rgba(40,25,10,.25)}
+.entry img.pic.npc{width:min(100%,320px)}

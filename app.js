@@ -300,6 +300,7 @@ const POP = { 'bryn-shander': 1200, targos: 1000, easthaven: 750, termalaine: 60
 function townHead(l) { const pop = l.pop || (POP[l.id] ? 'About ' + POP[l.id].toLocaleString() : '');
   return `<div class="townhead">${HER[l.id] ? `<img src="crest-${l.id}.webp" alt="Crest of ${esc(l.name)}">` : ''}<div><div class="muted">Town</div><h2 class="fell">${esc(l.name)}</h2>
    <dl class="facts">${pop ? `<dt>Population</dt><dd>${esc(pop)}</dd>` : ''}<dt>Speaker</dt><dd>${esc(l.speaker || 'Unknown to the party')}</dd>${l.state === 'locked' ? '<dt>Status</dt><dd>Not yet visited</dd>' : ''}</dl></div></div>` }
+const pic = (src, alt, kind = '') => src ? `<img class="pic ${kind}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy">` : '';
 function openLoc(id) {
   const l = LOC[id]; if (!l) return;
   const dmTab = ['DM', () => `<div class="dmnote"><div class="f"><label>State</label><select id="lState">${['visited', 'heard', 'locked', 'hidden'].map(s => `<option ${s === l.state ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
@@ -312,16 +313,17 @@ function openLoc(id) {
   if (!DM && l.state === 'locked') { drawer.innerHTML = `<button class="x" aria-label="Close">✕</button>${townHead(l)}`; drawer.querySelector('.x').onclick = close; drawer.classList.add('open'); drawer.scrollTop = 0; return }
   if (!DM && l.state === 'heard') return openText(l.name, '', `<span class="chip" style="color:#8c1d12;border-color:#9b1c12">Heard of, not visited</span><p>${esc(l.heard || '')}</p>`);
   const qs = quests().filter(q => q.at === id);
-  const tabs = [['Overview', () => `${l.state !== 'visited' ? `<span class="chip">${esc(l.state)}</span>` : ''}${l.speaker && l.kind !== 'town' ? `<div class="entry"><h4>Speaker</h4><p>${esc(l.speaker)}</p></div>` : ''}<div class="entry"><p>${md(l.summary || l.heard || '')}</p><div class="row">${(l.sessions || []).map(s => `<span class="chip">S${s}</span>`).join(' ')}</div></div>`]];
+  const tabs = [['Overview', () => `${l.state !== 'visited' ? `<span class="chip">${esc(l.state)}</span>` : ''}${l.speaker && l.kind !== 'town' ? `<div class="entry"><h4>Speaker</h4><p>${esc(l.speaker)}</p></div>` : ''}<div class="entry"><p>${md(l.summary || l.heard || '')}</p>${pic(l.img, l.name)}<div class="row">${(l.sessions || []).map(s => `<span class="chip">S${s}</span>`).join(' ')}</div></div>`]];
   if (l.townMap) tabs.push(['Map', () => `<div class="entry"><a href="#" class="tm" aria-label="Open full-size map"><img src="${esc(l.townMap)}" alt="Map of ${esc(l.name)}" style="width:100%;border-radius:10px;display:block"></a><p class="muted" style="margin-top:6px">Tap the map to view it full screen.</p></div>`]);
-  if (l.places && l.places.length) tabs.push(['Places', () => l.places.map(p => `<div class="entry"><h4>${esc(p.name)}</h4><p>${md(p.md)}</p></div>`).join('')]);
-  if (l.npcs && l.npcs.length) tabs.push(['People', () => l.npcs.map(p => `<div class="entry"><h4>${esc(p.header)}</h4><p>${md(p.md)}</p></div>`).join('')]);
+  if (l.places && l.places.length) tabs.push(['Places', () => l.places.map(p => `<div class="entry"><h4>${esc(p.name)}</h4><p>${md(p.md)}</p>${pic(p.img, p.name)}</div>`).join('')]);
+  if (l.npcs && l.npcs.length) tabs.push(['People', () => l.npcs.map(p => `<div class="entry"><h4>${esc(p.header)}</h4><p>${md(p.md)}</p>${pic(p.img, p.header, 'npc')}</div>`).join('')]);
   const hist = histFor(l); if (hist.length) tabs.push(['Our story', () => hist.slice().reverse().map(s => `<div class="entry"><h4>Session ${s.session}: ${esc(s.title)}</h4><p>${md(s.md)}</p></div>`).join('')]);
   if (qs.length) tabs.push(['Quests', () => qs.map(qHTML).join('')]);
   if (DM) tabs.push(dmTab);
   drawer.innerHTML = `<button class="x" aria-label="Close">✕</button>${l.kind === 'town' ? townHead(l) : `<div class="muted">Location</div><h2 class="fell">${esc(l.name)}</h2>`}<div class="tabs">${tabs.map((t, i) => `<button data-i="${i}" class="${i ? '' : 'on'}">${t[0]}</button>`).join('')}</div><div id="tb"></div>`;
   const tb = drawer.querySelector('#tb'), show = i => { tb.innerHTML = tabs[i][1](); drawer.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', +b.dataset.i === i));
     const tm = tb.querySelector('.tm'); if (tm) tm.onclick = e => { e.preventDefault(); openViewer(l.townMap, l.name) };
+    tb.querySelectorAll('img.pic').forEach(im => { im.onerror = () => im.remove(); im.onclick = () => openViewer(im.getAttribute('src'), im.alt) });
     if (DM && tabs[i][0] === 'DM') { $('#lSave').onclick = () => { const o = { state: $('#lState').value, name: $('#lName').value, speaker: $('#lSpk').value, ...($('#lPop') ? { pop: $('#lPop').value.trim() } : {}), heard: $('#lHeard').value, notes: $('#lNotes').value };
         if (l.custom) Object.assign(S.pins.find(p => p.id === id), o); else S.loc[id] = { ...(S.loc[id] || {}), ...o }; changed(); toast('Saved') };
       $('#lMove').onclick = () => { pickMode = { type: 'move', id }; close(); toast('Tap the map where this pin belongs', 6000) };
