@@ -343,8 +343,8 @@ function openLoc(id) {
   const qs = quests().filter(q => q.at === id);
   const tabs = [['Overview', () => `${l.state !== 'visited' ? `<span class="chip">${esc(l.state)}</span>` : ''}${l.speaker && l.kind !== 'town' ? `<div class="entry"><h4>Speaker</h4><p>${esc(l.speaker)}</p></div>` : ''}<div class="entry dc">${mdb(l.summary || l.heard || '')}${pic(l.img, l.name, 'wide')}${(l.sessions || []).length ? `<div class="sess"><span class="muted">Seen in</span>${l.sessions.map(s => `<button class="chip sc" data-s="${s}" title="Read Session ${s}">S${s}</button>`).join('')}</div>` : ''}</div>`]];
   if (l.townMap) tabs.push(['Map', () => `<div class="entry"><a href="#" class="tm" aria-label="Open full-size map"><img src="${esc(l.townMap)}" alt="Map of ${esc(l.name)}" style="width:100%;border-radius:10px;display:block"></a><p class="muted" style="margin-top:6px">Tap the map to view it full screen.</p></div>`]);
-  if (l.places && l.places.length) tabs.push(['Places', () => l.places.map(p => `<div class="entry"><h4>${esc(p.name)}</h4>${pic(p.img, p.name, 'side')}${mdb(p.md)}</div>`).join('')]);
-  if (l.npcs && l.npcs.length) tabs.push(['People', () => l.npcs.map(p => `<div class="entry"><h4>${esc(p.header)}</h4>${pic(p.img, p.header, 'side npc')}${mdb(p.md)}</div>`).join('')]);
+  if (l.places && l.places.length) tabs.push(['Places', () => l.places.map(p => `<div class="entry"><h4>${esc(p.name)}</h4>${p.wide ? '' : pic(p.img, p.name, 'side')}${mdb(p.md)}${p.wide ? pic(p.img, p.name, 'wide') : ''}</div>`).join('')]);
+  if (l.npcs && l.npcs.length) tabs.push(['People', () => l.npcs.map(p => `<div class="entry"><h4>${esc(p.header)}</h4>${p.wide ? '' : pic(p.img, p.header, 'side npc')}${mdb(p.md)}${p.wide ? pic(p.img, p.header, 'wide') : ''}</div>`).join('')]);
   const hist = histFor(l); if (hist.length) tabs.push(['Our story', () => hist.slice().reverse().map((s, i) => `<div class="entry${i ? '' : ' dc'}" id="ss${s.session}"><h4>Session ${s.session}: ${esc(s.title)}</h4>${mdb(s.md)}</div>`).join('')]);
   if (qs.length) tabs.push(['Quests', () => qs.map(qHTML).join('')]);
   if (DM) tabs.push(dmTab);
