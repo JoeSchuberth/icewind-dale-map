@@ -572,12 +572,13 @@ const VZSUB = { targos: ['On the Water', 84, 258], 'bryn-shander': ['Cold Nose K
 function vzTrail(a, b) { if (VZTRAIL[a + '|' + b]) return VZTRAIL[a + '|' + b];
   const r = VZTRAIL[b + '|' + a]; if (r) return 'M' + r.slice(1).split(' L').reverse().join(' L');
   const A = VZTOWN[a], B = VZTOWN[b]; return A && B ? `M${A[0]} ${A[1]} L${B[0]} ${B[1]}` : '' }
+function vzLoop(d) { const pts = d.slice(1).split(' L'); return 'M' + pts.concat(pts.slice(0, -1).reverse()).join(' L') }
 function vzRoutes(rs) {
   const rank = { proposed: 0, hidden: 0, disrupted: 1, active: 2 };
   const legs = rs.map((r, i) => [r, i, vzTrail(r.a, r.b)]).filter(x => x[2]).sort((x, y) => (rank[x[0].status] || 0) - (rank[y[0].status] || 0)).map(([r, i, d]) => {
     const halo = `<path d="${d}" fill="none" stroke="#fbf7ec" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>`;
     if (r.status === 'active') return `${halo}<path id="vzLeg${i}" d="${d}" fill="none" stroke="#c58a1f" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/><path d="${d}" fill="none" stroke="#3a2617" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-      <g><animateMotion dur="14s" repeatCount="indefinite" rotate="auto" keyPoints="0;1;0" keyTimes="0;.5;1" calcMode="linear"><mpath href="#vzLeg${i}"/></animateMotion><rect x="-11" y="-5" width="22" height="10" rx="3" fill="#7a4b22" stroke="#3a2617" stroke-width="1.5"/><circle cx="16" cy="0" r="3.5" fill="#3a2617"/><circle cx="23" cy="0" r="3.5" fill="#3a2617"/></g>`;
+      <path id="vzLoop${i}" d="${vzLoop(d)}" fill="none" stroke="none"/><g><animateMotion dur="14s" repeatCount="indefinite" rotate="auto" calcMode="paced"><mpath href="#vzLoop${i}"/></animateMotion><rect x="-11" y="-5" width="22" height="10" rx="3" fill="#7a4b22" stroke="#3a2617" stroke-width="1.5"/><circle cx="16" cy="0" r="3.5" fill="#3a2617"/><circle cx="23" cy="0" r="3.5" fill="#3a2617"/></g>`;
     if (r.status === 'disrupted') return `${halo}<path d="${d}" fill="none" stroke="#9b2318" stroke-width="5" stroke-dasharray="20 9" stroke-linecap="butt"/>`;
     return `${halo}<path d="${d}" fill="none" stroke="#3a2617" stroke-width="3.5" stroke-dasharray="13 9" stroke-linecap="round" stroke-linejoin="round"/>`; }).join('');
   const lbl = 'font-family:"IM Fell English",Georgia,serif;paint-order:stroke;stroke:#fbf7ec;stroke-width:5px;stroke-linejoin:round';
