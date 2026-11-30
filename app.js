@@ -711,12 +711,12 @@ function openWeather() {
    <div class="btns"><button id="wApply">Save changes</button><button id="wReroll">Re-roll the forecast</button><button id="wD12">New chain (d12)</button></div>
    <label class="chk"><input type="checkbox" id="wShow" ${w.showFc ? 'checked' : ''}> Players can see the next 24 hours (Druidcraft)</label>
    <p class="muted">Re-rolling replaces the forecast, following your PDF's chain table from the current event. Use Save changes to keep hand edits.</p>`);
-  $('#wApply').onclick = () => { w.id = +$('#wNow').value; w.left = Math.max(1, +$('#wLeft').value) * 60;
+  $('#wApply').onclick = () => { const w = S.weather; w.id = +$('#wNow').value; w.left = Math.max(1, +$('#wLeft').value) * 60;
     drawer.querySelectorAll('[data-fi]').forEach(s => { const i = +s.dataset.fi; w.fc[i].id = +s.value; w.fc[i].min = Math.max(1, +drawer.querySelector(`[data-fh="${i}"]`).value) * 60; w.fc[i].next = CHAIN[w.fc[i].id][0] });
     w.next = w.fc.length ? w.fc[0].id : w.next; for (let i = 0; i < w.fc.length - 1; i++) w.fc[i].next = w.fc[i + 1].id; changed(); openWeather() };
-  $('#wReroll').onclick = () => { const r = rollEvent(w.id); w.next = r.next; w.fc = []; ensureFc(); changed(); openWeather() };
+  $('#wReroll').onclick = () => { const w = S.weather, r = rollEvent(w.id); w.next = r.next; w.fc = []; ensureFc(); changed(); openWeather() };
   $('#wD12').onclick = () => { newChain(); changed(); openWeather() };
-  $('#wShow').onchange = e => { w.showFc = e.target.checked; changed() };
+  $('#wShow').onchange = e => { const w = S.weather; w.showFc = e.target.checked; changed() };
 }
 function parseRecap(txt) {
   const m = txt.match(/Session\s+(\d+)\s*:\s*([^\n]*)/i); const session = m ? +m[1] : (Math.max(31, ...S.log.map(s => s.session)) + 1);
@@ -754,7 +754,7 @@ function openSettings() {
    <div class="entry"><h4>Reset</h4><div class="btns"><button id="sReset">Reset everything to the starting state</button></div></div>`);
   $('#sKeySave').onclick = () => { const v = $('#sKey').value.trim(); if (v) { try { localStorage.setItem('iwdmap.key', v) } catch (e) { } sync(true) } };
   $('#sKeyDel').onclick = () => { try { localStorage.removeItem('iwdmap.key') } catch (e) { } setSync('No key — changes stay in this browser'); openSettings() };
-  $('#sTravel').onclick = () => { t.hpd = Math.max(1, +$('#sHpd').value); t.nav = +$('#sNav').value; t.goggles = $('#sGog').checked; t.usePace = $('#sPace').checked; t.dogRests = $('#sDog').checked; t.roadCal = +$('#sCal').value || 1;
+  $('#sTravel').onclick = () => { const t = S.travel; t.hpd = Math.max(1, +$('#sHpd').value); t.nav = +$('#sNav').value; t.goggles = $('#sGog').checked; t.usePace = $('#sPace').checked; t.dogRests = $('#sDog').checked; t.roadCal = +$('#sCal').value || 1;
     drawer.querySelectorAll('[data-pm]').forEach(i => t.pace[+i.dataset.pm] = +i.value); changed(); toast('Travel settings saved') };
   $('#sTerr').onclick = () => { S.terrain = {}; changed(); openSettings() };
   $('#sParty').onclick = () => { pickMode = { type: 'party' }; close(); toast('Tap the map where the party is', 6000) };
