@@ -83,11 +83,24 @@ function newChain(id) { const e = rollEvent(id || (1 + Math.floor(Math.random() 
 
 // ---------------- map ----------------
 const W = 3000, H = 2108;
-const map = L.map('map', { crs: L.CRS.Simple, minZoom: -2.2, maxZoom: 1.5, zoomSnap: .25, attributionControl: false, zoomControl: false, maxBounds: [[-1700, -1200], [H + 1700, W + 1200]], maxBoundsViscosity: .5 });
+const map = L.map('map', { crs: L.CRS.Simple, minZoom: -2.2, maxZoom: 1.5, zoomSnap: .25, zoomDelta: .5, wheelPxPerZoomLevel: 120, attributionControl: false, zoomControl: false, maxBounds: [[-60, -60], [H + 60, W + 60]], maxBoundsViscosity: 1 });
 const ll = (x, y) => L.latLng(H - y, x);
 L.imageOverlay('map.webp', [[0, 0], [H, W]], { className: 'dayimg' }).addTo(map);
 const nightImg = L.imageOverlay('map-night.webp', [[0, 0], [H, W]], { className: 'nightimg', opacity: 0 }).addTo(map);
-if (innerWidth < 600) map.fitBounds([[H - 1450, 650], [H - 780, 1650]]); else map.fitBounds([[0, 0], [H, W]]);
+// the map always fills the screen: the furthest you can zoom out still covers the window, never black bars
+const coverZoom = () => { const s = map.getSize(); return Math.log2(Math.max(s.x / W, s.y / H)) };
+const fitMin = () => { map.setMinZoom(Math.ceil(coverZoom() * 4) / 4); if (map.getZoom() < map.getMinZoom()) map.setZoom(map.getMinZoom()) };
+// open on Ten-Towns, where the campaign lives, leaving room for the toolbar and weather card
+const TEN = [[H - 1450, 800], [H - 820, 1580]];
+const homeView = (anim) => map.fitBounds(TEN, map.getSize().x < 600 ? { paddingTopLeft: [10, 70], paddingBottomRight: [10, 150], animate: anim } : { paddingTopLeft: [250, 60], paddingBottomRight: [60, 90], animate: anim });
+fitMin(); homeView(false);
+addEventListener('resize', () => setTimeout(fitMin, 50));
+// bring a pin into the open part of the screen beside the drawer, zooming in a little if it is far out
+function focusPx(x, y, minZ = -0.25) {
+  const dw = map.getSize().x >= 700 ? Math.min(440, map.getSize().x) : 0, z = Math.max(map.getZoom(), minZ);
+  const c = map.unproject(map.project(ll(x, y), z).add([dw / 2, 0]), z);
+  if (map.getSize().x >= 700) map.flyTo(c, z, { duration: .55, easeLinearity: .35 });
+}
 
 const hexLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map), tradeLayer = L.layerGroup().addTo(map), pinLayer = L.layerGroup().addTo(map);
 
@@ -189,7 +202,7 @@ const ICON = {
  sled: tablet('sled', 'small'),
 };
 const QICON = n => `<svg class="pin quest" viewBox="0 0 34 34"><path d="M17 1.5l3.2 10.3L30.5 17l-10.3 3.2L17 32.5l-3.2-12.3L3.5 17l10.3-5.2z" fill="#d6ad55" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.5 7.5l4.5 4.5M26.5 7.5L22 12M7.5 26.5l4.5-4.5M26.5 26.5L22 22" stroke="#d6ad55" stroke-width="1.6" stroke-linecap="round"/><text x="17" y="22.5" text-anchor="middle" font-size="15" fill="${INK}" font-family="IM Fell English, Georgia, serif">!</text>${n > 1 ? `<circle cx="28" cy="6" r="5.6" fill="#8c1d12" stroke="${PAR}" stroke-width="1.2"/><text x="28" y="9.4" text-anchor="middle" font-size="9" fill="#f2cfb2" font-family="Georgia, serif">${n}</text>` : ''}</svg>`;
-const pin = (x, y, html, label, fn) => { const m = L.marker(ll(x, y), { icon: L.divIcon({ className: '', html, iconSize: [0, 0] }) }).addTo(pinLayer); if (fn) m.on('click', e => { L.DomEvent.stopPropagation(e); fn(e) });
+const pin = (x, y, html, label, fn) => { const m = L.marker(ll(x, y), { icon: L.divIcon({ className: '', html, iconSize: [0, 0] }) }).addTo(pinLayer); if (fn) m.on('click', e => { L.DomEvent.stopPropagation(e); fn(e); if (!routing && !pickMode && !painting && drawer.classList.contains('open')) focusPx(x, y) });
   if (label) L.marker(ll(x, y), { icon: L.divIcon({ className: '', html: `<div class="lbl">${esc(label)}</div>`, iconSize: [0, 0] }), interactive: false }).addTo(pinLayer); return m };
 
 // ---------------- derived data ----------------
@@ -228,7 +241,7 @@ function render() {
   for (const l of locs) {
     const [x, y] = l.px;
     const ic = l.state === 'hidden' ? ICON.hidden : l.state === 'locked' ? ICON.locked(l.id) : l.state === 'heard' ? ICON.heard : l.kind === 'town' ? ICON.town(l.id) : ICON.site(l.id);
-    pin(x, y, ic, l.kind === 'town' || l.state === 'heard' || l.state === 'hidden' ? (l.state === 'hidden' ? l.name : null) : l.name, () => { if (routing) return pickRoute(x, y, l); openLoc(l.id) });
+    pin(x, y, ic, l.kind === 'town' || l.state === 'heard' || l.state === 'hidden' ? (l.state === 'hidden' ? l.name : null) : (l.artLabel && !S.loc[l.id]?.name ? null : l.name), () => { if (routing) return pickRoute(x, y, l); openLoc(l.id) });
   }
   const pp = partyPx(); pin(pp[0], pp[1], ICON.party, null, () => openText('The party', DM ? 'Use Settings → Move party, or commit a route, to move this marker.' : 'The party is here.'));
   for (const [id, h] of Object.entries(S.hag)) { if (!LOC[id]) continue; const [x, y] = LOC[id].px; pin(x + (id === 'targos' ? -30 : 0), y - 48, ICON.tavern, null, () => openVentures(id === 'targos' ? 1 : 0)); }
@@ -236,7 +249,7 @@ function render() {
   if (LOC['twenty-stones']) byLoc['twenty-stones'] = byLoc['twenty-stones'] || [];
   for (const [id, qs] of Object.entries(byLoc)) { const [x, y] = LOC[id].px, stones = id === 'twenty-stones';
     const openQ = () => { if (stones) { openText('Twenty Stones of Thruun', '', stonesHTML() + (qs.length ? qs.map(qHTML).join('') : '')); bindStones(openQ) } else openText(`Quests · ${LOC[id].name}`, '', qs.map(qHTML).join('')) };
-    pin(x + 22, y - 22, QICON(qs.length + (stones ? 1 : 0)), null, openQ); }
+    pin(x, y, QICON(qs.length + (stones ? 1 : 0)), null, openQ); }
   S.routes.forEach((r, i) => { if (!LOC[r.a] || !LOC[r.b] || (!DM && r.status === 'hidden')) return;
     const pts = roadPath(LOC[r.a].px, LOC[r.b].px); if (!pts) return;
     const open = () => { selRoute = i; render(); openText(r.name, r.text + (r.status !== 'active' ? ` (${r.status})` : '')) };
@@ -672,7 +685,7 @@ function openEvents() {
 const locOpts = sel => '<option value="">—</option>' + Object.values(LOC).sort((a, b) => a.name.localeCompare(b.name)).map(l => `<option value="${esc(l.id)}" ${l.id === sel ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
 function openQuest(i) {
   const q = quests().find(x => x.i === i);
-  if (q.at && LOC[q.at]) { const [x, y] = LOC[q.at].px; map.flyTo(ll(x + 22, y - 22), 0, { duration: .6 }) }
+  if (q.at && LOC[q.at]) { const [x, y] = LOC[q.at].px; map.flyTo(ll(x, y), 0, { duration: .6 }) }
   openText(short(q.title), '', qHTML(q).replace(/^<div class="entry"><h4>.*?<\/h4>/, '<div class="entry">') +
     (DM ? `<div class="dmnote"><div class="r2"><label class="chk"><input type="checkbox" id="qOpen" ${q.open ? 'checked' : ''}> Open</label><select id="qAt">${locOpts(q.at)}</select></div><div class="btns"><button id="qSave">Save</button></div></div>` : '') +
     '<button class="back" style="margin-top:8px">← All events and quests</button>');

@@ -13,7 +13,7 @@
 }
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:#1a120a;color:var(--ink);font:16px/1.45 "EB Garamond",Garamond,Georgia,serif;overflow:hidden}
-#map{position:absolute;inset:0;background:#1a120a}
+#map{position:absolute;inset:0;background:radial-gradient(ellipse at center,#24384d 0,#142231 60%,#0b131c 100%)}
 .leaflet-container{background:#1a120a;font:inherit}
 .fell{font-family:"IM Fell English",Georgia,serif;font-weight:400}
 .sc{font-family:"IM Fell English SC","IM Fell English",Georgia,serif}
@@ -98,7 +98,7 @@ button.on{background:radial-gradient(circle at 40% 35%,#a8261a,var(--wax) 60%,va
 .pin.tablet.ghost{filter:none;opacity:.85}
 .pin.stonesmk{width:32px;height:37px;transform:translate(-16px,-19px)}
 .pin.seal{width:30px;height:30px;transform:translate(-15px,-15px)}
-.pin.quest{width:30px;height:30px;transform:translate(-15px,-15px)}
+.pin.quest{width:22px;height:22px;transform:translate(9px,-27px)}
 .pin.party{width:30px;height:39px;transform:translate(-15px,-20px)}
 .leaflet-marker-icon:hover .pin{filter:drop-shadow(0 0 4px rgba(255,235,190,.95)) drop-shadow(0 2px 2px rgba(20,10,0,.55))}
 .lbl{font:15px "IM Fell English",serif;color:#1d1208;white-space:nowrap;transform:translate(-50%,14px);pointer-events:none;
