@@ -565,27 +565,30 @@ function vzWater(st, nextKey) {
 
 // ---- the trade route: a scrap of the Dale's map with sleds on the running legs ----
 const VZN = { targos: [112, 132], 'bryn-shander': [214, 178], 'caer-dineval': [318, 84], easthaven: [330, 214] };
+const VZTRAIL = {"easthaven|caer-dineval": "M648 442 L630 456 L620 461 L610 464 L600 465 L590 462 L581 458 L572 454 L562 453 L551 455 L541 456 L532 453 L522 449 L512 446 L502 445 L491 444 L481 441 L473 436 L465 422 L475 417 L483 410 L490 400 L497 393 L500 384 L503 373 L508 365 L510 355 L512 345 L517 336 L523 327 L529 319 L534 310 L539 301 L547 295 L556 290 L565 285 L572 277 L576 268 L584 262 L594 260 L604 259 L615 258 L625 256 L635 254 L662 248", "easthaven|bryn-shander": "M648 442 L630 456 L620 461 L610 464 L600 465 L590 462 L581 458 L572 454 L562 453 L551 455 L541 456 L532 453 L522 449 L512 446 L502 445 L491 444 L481 441 L473 436 L464 430 L454 426 L445 422 L435 419 L425 418 L415 415 L404 414 L394 413 L384 412 L374 410 L363 409 L353 407 L343 404 L334 400 L324 397 L314 394 L304 392 L294 390 L283 389 L273 390 L263 392 L253 395 L243 399 L233 400 L226 393 L218 387 L209 391 L200 397 L192 392 L187 383 L177 380 L167 380 L145 376", "bryn-shander|targos": "M145 376 L126 364 L116 361 L106 360 L96 359 L86 356 L80 348 L72 341 L62 336 L61 327 L60 316 L57 309 L35 297", "bryn-shander|caer-dineval": "M145 376 L167 380 L177 380 L187 383 L192 392 L200 397 L209 391 L218 387 L226 393 L233 400 L243 399 L253 395 L263 392 L273 390 L283 389 L294 390 L304 392 L314 394 L324 397 L334 400 L343 404 L353 407 L363 409 L374 410 L384 412 L394 413 L404 414 L415 415 L425 418 L435 419 L445 422 L454 426 L465 422 L475 417 L483 410 L490 400 L497 393 L500 384 L503 373 L508 365 L510 355 L512 345 L517 336 L523 327 L529 319 L534 310 L539 301 L547 295 L556 290 L565 285 L572 277 L576 268 L584 262 L594 260 L604 259 L615 258 L625 256 L635 254 L662 248"};
+const VZKEY = `<div class="vz-key"><span><i class="k-run"></i>Running</span><span><i class="k-plan"></i>Planned</span><span><i class="k-dis"></i>Disrupted</span></div>`;
+const VZTOWN = { targos: [35, 297], 'bryn-shander': [145, 376], easthaven: [648, 442], 'caer-dineval': [662, 248] };
+const VZSUB = { targos: ['On the Water', 84, 258], 'bryn-shander': ['Cold Nose Kennels', 160, 420], 'caer-dineval': ['On the Rocks', 650, 202] };
+function vzTrail(a, b) { if (VZTRAIL[a + '|' + b]) return VZTRAIL[a + '|' + b];
+  const r = VZTRAIL[b + '|' + a]; if (r) return 'M' + r.slice(1).split(' L').reverse().join(' L');
+  const A = VZTOWN[a], B = VZTOWN[b]; return A && B ? `M${A[0]} ${A[1]} L${B[0]} ${B[1]}` : '' }
 function vzRoutes(rs) {
-  const legs = rs.filter(r => VZN[r.a] && VZN[r.b]).map((r, i) => { const [x1, y1] = VZN[r.a], [x2, y2] = VZN[r.b], mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, d = `M${x1} ${y1}Q${(mx - dy / L * 16).toFixed(1)} ${(my + dx / L * 16).toFixed(1)} ${x2} ${y2}`;
-    if (r.status === 'active') return `<path id="vzLeg${i}" d="${d}" fill="none" stroke="#b8913a" stroke-width="7" opacity=".5"/><path d="${d}" fill="none" stroke="#3a2617" stroke-width="2"/><g><animateMotion dur="9s" repeatCount="indefinite" rotate="auto" keyPoints="0;1;0" keyTimes="0;.5;1" calcMode="linear"><mpath href="#vzLeg${i}"/></animateMotion>${vzSled(14, 3, 1)}</g>`;
-    if (r.status === 'disrupted') return `<path d="${d}" fill="none" stroke="#9b2318" stroke-width="2.2" stroke-dasharray="3 3"/>`;
-    return `<path d="${d}" fill="none" stroke="#5a4a3c" stroke-width="1.8" stroke-dasharray="7 5"/>`; }).join('');
-  const node = (id, name, sub, up) => { const [x, y] = VZN[id], ty = up ? y - 30 : y + 31; return `<circle cx="${x}" cy="${y}" r="17" fill="#fbf7ec" stroke="#3a2617" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="14" fill="none" stroke="#b8913a" stroke-width="1"/>${HER[id] ? `<image href="crest-${id}.webp" x="${x - 11}" y="${y - 11}" width="22" height="22"/>` : ''}<text x="${x}" y="${ty}" ${VZFONT} font-size="13" text-anchor="middle" fill="#241a12">${name}</text>${sub ? `<text x="${x}" y="${ty + 13}" ${VZFONT} font-size="10" font-style="italic" text-anchor="middle" fill="#9b2318">${sub}</text>` : ''}` };
-  const mtn = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0L10-16 20 0" fill="#e9dcbc" stroke="#3a2617" stroke-width="1.2"/><path d="M10-16L13 0" stroke="#3a2617" stroke-width=".8"/>${[3, 6, 9].map(d => `<path d="M${10 + d * .2} ${-16 + d * 1.6}l2.4 2" stroke="#3a2617" stroke-width=".7"/>`).join('')}</g>`;
-  return `<svg viewBox="0 0 480 300" role="img" aria-label="The party's trade route across Ten-Towns">
-  <rect width="480" height="300" fill="url(#vzParch)"/>
-  <path d="M8 8H472V292H8Z" fill="none" stroke="#b8913a" stroke-width="1.4"/><path d="M13 13H467V287H13Z" fill="none" stroke="#2f4f86" stroke-width=".6"/>
-  <path d="M30 70C40 36 110 24 150 40S170 96 132 108 22 104 30 70Z" fill="#c9d8e2" stroke="#2f4f86" stroke-width="1.3" filter="url(#vzInk)"/><text x="96" y="74" ${VZFONT} font-size="12" font-style="italic" text-anchor="middle" fill="#2f4f86">Maer Dualdon</text>
-  <path d="M380 46C410 50 420 110 410 160S398 250 372 250 350 190 360 140 352 44 380 46Z" fill="#c9d8e2" stroke="#2f4f86" stroke-width="1.3" filter="url(#vzInk)"/><text x="390" y="150" ${VZFONT} font-size="12" font-style="italic" text-anchor="middle" fill="#2f4f86" transform="rotate(84 390 150)">Lac Dinneshere</text>
-  <path d="M196 36C216 30 236 40 230 56S200 70 192 58 182 40 196 36Z" fill="#c9d8e2" stroke="#2f4f86" stroke-width="1" opacity=".9"/><text x="212" y="28" ${VZFONT} font-size="9" font-style="italic" text-anchor="middle" fill="#2f4f86">Redwaters</text>
-  ${mtn(168, 112, 1)}${mtn(186, 108, .8)}${mtn(154, 106, .7)}<text x="176" y="128" ${VZFONT} font-size="9" font-style="italic" text-anchor="middle" fill="#5a4a3c">Kelvin's Cairn</text>
-  ${[[40, 250], [70, 262], [104, 252], [430, 270], [452, 258]].map(([x, y]) => mtn(x, y, .7)).join('')}
-  ${legs}
-  ${node('targos', 'Targos', 'On the Water')}${node('bryn-shander', 'Bryn Shander', 'Cold Nose Kennels')}${node('caer-dineval', 'Caer-Dineval', 'On the Rocks', 1)}${node('easthaven', 'Easthaven', '')}
-  <g ${VZFONT} font-size="11" fill="#3a2617"><path d="M150 276h26" stroke="#b8913a" stroke-width="7" opacity=".5"/><path d="M150 276h26" stroke="#3a2617" stroke-width="2"/><text x="182" y="280">Running</text><path d="M240 276h26" stroke="#5a4a3c" stroke-width="1.8" stroke-dasharray="7 5"/><text x="272" y="280">Planned</text><path d="M330 276h26" stroke="#9b2318" stroke-width="2.2" stroke-dasharray="3 3"/><text x="362" y="280">Disrupted</text></g>
-  <g transform="translate(442 48)"><circle r="15" fill="#fbf7ec" stroke="#b8913a" stroke-width="1"/><path d="M0-12V12M-12 0H12" stroke="#3a2617" stroke-width=".7"/><path d="M0-13l3 9-3 3-3-3z" fill="#9b2318"/><text y="-17" ${VZFONT} font-size="8" text-anchor="middle" fill="#3a2617">N</text></g>
+  const rank = { proposed: 0, hidden: 0, disrupted: 1, active: 2 };
+  const legs = rs.map((r, i) => [r, i, vzTrail(r.a, r.b)]).filter(x => x[2]).sort((x, y) => (rank[x[0].status] || 0) - (rank[y[0].status] || 0)).map(([r, i, d]) => {
+    const halo = `<path d="${d}" fill="none" stroke="#fbf7ec" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>`;
+    if (r.status === 'active') return `${halo}<path id="vzLeg${i}" d="${d}" fill="none" stroke="#c58a1f" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/><path d="${d}" fill="none" stroke="#3a2617" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <g><animateMotion dur="14s" repeatCount="indefinite" rotate="auto" keyPoints="0;1;0" keyTimes="0;.5;1" calcMode="linear"><mpath href="#vzLeg${i}"/></animateMotion><rect x="-11" y="-5" width="22" height="10" rx="3" fill="#7a4b22" stroke="#3a2617" stroke-width="1.5"/><circle cx="16" cy="0" r="3.5" fill="#3a2617"/><circle cx="23" cy="0" r="3.5" fill="#3a2617"/></g>`;
+    if (r.status === 'disrupted') return `${halo}<path d="${d}" fill="none" stroke="#9b2318" stroke-width="5" stroke-dasharray="20 9" stroke-linecap="butt"/>`;
+    return `${halo}<path d="${d}" fill="none" stroke="#3a2617" stroke-width="3.5" stroke-dasharray="13 9" stroke-linecap="round" stroke-linejoin="round"/>`; }).join('');
+  const lbl = 'font-family:"IM Fell English",Georgia,serif;paint-order:stroke;stroke:#fbf7ec;stroke-width:5px;stroke-linejoin:round';
+  const towns = Object.entries(VZTOWN).map(([id, [x, y]]) => `<circle cx="${x}" cy="${y}" r="21" fill="none" stroke="#c58a1f" stroke-width="4"/><circle cx="${x}" cy="${y}" r="26" fill="none" stroke="#3a2617" stroke-width="1.5" opacity=".7"/>`).join('');
+  const subs = Object.entries(VZSUB).map(([id, [t, x, y]]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="30" font-style="italic" fill="#9b2318" style='${lbl}'>${esc(t)}</text>`).join('');
+    return `<svg viewBox="0 168 760 345" role="img" aria-label="The party's trade route across Ten-Towns">
+  <image href="ventures/route-map.webp" width="1200" height="643"/>
+  ${legs}${towns}${subs}
   </svg>`;
 }
+
 
 
 // ---- painted art: the blueprint stages and the finished painting replace the drawing when the files exist ----
@@ -620,7 +623,7 @@ function openVentures(i = 0) {
     ['Town wall', 'caer-dineval', () => { const w = vzState('caer-dineval', VZ.wall);
       return `${vzImg('wall', vzWallStage(w.st), vzWall(w.st))}${cap(w.next, 'The town wall is complete')}${S.hag['caer-dineval'] ? hagHTML('caer-dineval', m => WALLRE.test(m[0]), WALLRE) : ''}` }, 'Town wall: '],
     ['Trade route', null, () => { const rs = S.routes.filter(r => DM || r.status !== 'hidden');
-      return `<div class="vz">${vzRoutes(rs)}</div>${rs.map(r => `<div class="entry"><h4>${esc(r.name)}</h4><span class="chip">${esc({ active: 'Running', proposed: 'Planned', disrupted: 'Disrupted', hidden: 'Hidden' }[r.status] || r.status)}</span>${r.text ? `<p style="margin-top:6px">${esc(r.text)}</p>` : ''}</div>`).join('')}` }]];
+      return `<div class="vz vz-routes">${vzRoutes(rs)}</div>${VZKEY}${rs.map(r => `<div class="entry"><h4>${esc(r.name)}</h4><span class="chip">${esc({ active: 'Running', proposed: 'Planned', disrupted: 'Disrupted', hidden: 'Hidden' }[r.status] || r.status)}</span>${r.text ? `<p style="margin-top:6px">${esc(r.text)}</p>` : ''}</div>`).join('')}` }]];
   openText('The Hag & The Hound', '', `${VZDEFS}<div class="tabs">${tabs.map((t, j) => `<button data-v="${j}">${t[0]}</button>`).join('')}</div><div id="vb"></div>`);
   const vb = drawer.querySelector('#vb'), show = j => { const [, id, html] = tabs[j]; vb.innerHTML = html(); vzBind(vb); drawer.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', +b.dataset.v === j));
     if (DM && id && S.hag[id]) { vb.querySelectorAll('[data-ms]').forEach(c => c.onchange = () => { S.hag[id].ms[+c.dataset.ms][1] = c.checked ? 1 : 0; changed(); show(j) });

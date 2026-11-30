@@ -237,3 +237,11 @@ input,select,textarea{background:#fffdf6;border-color:#c9b78c}
 .vz-cap{font:15px "IM Fell English",serif;font-style:italic;color:var(--ink2);margin:3px 0 12px}
 @media (prefers-reduced-motion:reduce){.vz *{animation:none!important}}
 .vz-art img{display:block;width:100%;height:auto;cursor:zoom-in}
+
+.vz-routes svg{display:block;width:100%;height:auto;cursor:zoom-in}
+.vz-key{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 2px 10px;font-size:14px;color:#3a2617}
+.vz-key span{display:inline-flex;align-items:center;gap:8px}
+.vz-key i{display:inline-block;width:30px;height:0;border-top:4px solid #3a2617}
+.vz-key .k-run{box-shadow:0 0 0 4px rgba(197,138,31,.55)}
+.vz-key .k-plan{border-top-style:dashed;border-top-width:3px}
+.vz-key .k-dis{border-top:5px dashed #9b2318}
