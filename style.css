@@ -345,3 +345,7 @@ input,select,textarea{background:#fffdf6;border-color:#c9b78c}
  width:1.05em;text-align:center;padding:.2em .14em .14em;margin:4px 12px 0 0;color:var(--lapis);text-shadow:0 1px 0 rgba(255,255,255,.6);
  background:url(orn/dropcap.webp) center/100% 100% no-repeat;border:0;box-shadow:none}
 @media(max-width:600px),(max-height:500px){#drawer{background-position:5px 0,0 0,0 0,0 0;padding-left:40px}}
+/* party arrow: tip sits on the party's spot; Hag & Hound tablet a little larger */
+.pin.art.party{width:34px;height:44px;transform:translate(-17px,-44px)}
+.pin.art.party .pulse{top:100%;width:22px;height:22px;margin:-11px 0 0 -11px;border-color:rgba(201,161,59,.85)}
+.pin.art.tavern{width:36px;height:40px;transform:translate(-18px,-21px)}

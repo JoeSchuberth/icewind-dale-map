@@ -201,7 +201,7 @@ const ICON = {
  heard: art('seal'),
  hidden: art('hidden', '', '<b>DM</b>'),
  party: art('party', '', '<i class="pulse"></i>'),
- tavern: art('tankard'),
+ tavern: art('tankard', 'tavern'),
  stones: art('stones', 'stonesmk', '<i class="pulse"></i>'),
  sled: art('sled', 'small'),
 };
