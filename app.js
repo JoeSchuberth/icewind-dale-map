@@ -137,8 +137,77 @@ function drawWx() {
   let t = S.clock.minute + w.left, acc = w.left;
   $('#wxf').innerHTML = w.fc.filter(f => { const ok = acc < 24 * 60; acc += f.min; return ok }).map(f => { const s = t; t += f.min; return `<li><b>${fmtClock(s)}</b> ${esc(WX[f.id].n)} <span class="muted">· ${f.min / 60} h</span></li>` }).join('') + (DM && !w.showFc ? '<li class="muted">Hidden from players</li>' : '');
 }
-{ const c = $('#snow'), x = c.getContext('2d'); let fl = []; const rs = () => { c.width = c.offsetWidth; c.height = c.offsetHeight; fl = Array.from({ length: 40 }, () => ({ x: Math.random() * c.width, y: Math.random() * c.height, s: .5 + Math.random() * 1.5 })) }; rs(); addEventListener('resize', rs);
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) (function f() { x.clearRect(0, 0, c.width, c.height); x.fillStyle = 'rgba(110,140,165,.75)'; for (const p of fl) { p.y += p.s; p.x += Math.sin(p.y / 20) * .4; if (p.y > c.height) p.y = -4; x.fillRect(p.x, p.y, p.s + .5, p.s + .5) } requestAnimationFrame(f) })(); }
+// ---------------- weather in the box: a small scene per weather type, drawn behind the card's text ----------------
+{ const c = $('#snow'), x = c.getContext('2d'), RMW = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W = 0, H = 0, dpr = 1, kind = 0, P = [], clouds = [], fog = [], flash = 0, nextFlash = 0, bolt = null, rumble = 0, nextRumble = 0, forced = 0, t0 = performance.now();
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  // per type: flake count, fall speed, sideways drift, angle, particle style
+  const FALL = { 5: [40, 1, .4, 0, 'flake'], 6: [150, 1, .4, 0, 'flake'], 7: [170, 3.4, 2.6, 1, 'streak'], 8: [130, 1.6, 1.2, .5, 'flake'], 11: [150, 2.6, .25, 0, 'hail'] };
+  const CLOUDY = { 2: [4, .22, '150,165,180', .12], 3: [7, .45, '110,118,128', .1], 4: [8, .6, '62,70,84', .16], 10: [8, .62, '58,64,80', .2] };
+  function build() {
+    P = []; clouds = []; fog = []; const f = FALL[kind];
+    if (f) for (let i = 0; i < f[0]; i++) P.push({ x: rnd(0, W), y: rnd(0, H), s: rnd(.5, 2), o: rnd(.5, 1) });
+    const cl = CLOUDY[kind]; if (cl) for (let i = 0; i < cl[0]; i++) clouds.push({ x: rnd(-.2, 1.1) * W, y: rnd(-.15, kind === 2 ? .7 : .45) * H, r: rnd(.18, .34) * W * (kind === 2 ? .8 : 1.15), v: rnd(.05, .14) * (kind === 4 || kind === 10 ? 1.6 : 1), sq: rnd(.28, .5) });
+    if (kind === 8 || kind === 9) for (let i = 0; i < 9; i++) fog.push({ x: rnd(-.2, 1.2) * W, y: rnd(0, 1) * H, r: rnd(.3, .6) * W, v: rnd(.08, .22) * (i % 2 ? 1 : -1) });
+    if (kind === 12) for (let i = 0; i < 70; i++) P.push({ a: rnd(0, 6.283), r: rnd(.08, .6), s: rnd(.6, 1.4), o: rnd(.3, .9) });
+    if (kind === 1) for (let i = 0; i < 14; i++) P.push({ x: rnd(.35, 1) * W, y: rnd(0, .7) * H, ph: rnd(0, 6.283), s: rnd(.6, 1.6) });
+  }
+  function resize() { const r = c.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; c.width = Math.max(1, W * dpr); c.height = Math.max(1, H * dpr); x.setTransform(dpr, 0, 0, dpr, 0, 0); build() }
+  new ResizeObserver(resize).observe($('#wx'));
+  const puff = (cx, cy, r, sq, col, a) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(.55, `rgba(${col},${a * .55})`); g.addColorStop(1, `rgba(${col},0)`); x.save(); x.translate(cx, cy); x.scale(1, sq); x.translate(-cx, -cy); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 6.283); x.fill(); x.restore() };
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (document.hidden || !W) return;
+    const id = forced || (S && S.weather && S.weather.id) || 0;
+    if (id !== kind) { kind = id; build(); flash = 0; bolt = null }
+    const T = (now - t0) / 1000; x.clearRect(0, 0, W, H);
+    let sx = 0, sy = 0;
+    // storm and lightning clouds rumble: a short shudder every few seconds
+    if ((kind === 4 || kind === 10) && !RMW) { if (now > nextRumble) { rumble = 1; nextRumble = now + rnd(3500, 7000) } if (rumble > .01) { sx = rnd(-1, 1) * 2.2 * rumble; sy = rnd(-1, 1) * 1.4 * rumble; rumble *= .9 } }
+    x.save(); x.translate(sx, sy);
+    if (kind === 1) {   // clear: low warm sun in the corner, a slow glimmer and drifting motes
+      const pulse = .85 + .15 * Math.sin(T * 1.3), cx = W * .92, cy = H * .08;
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, W * .75 * pulse); g.addColorStop(0, 'rgba(255,214,120,.55)'); g.addColorStop(.3, 'rgba(255,196,96,.22)'); g.addColorStop(1, 'rgba(255,190,90,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.save(); x.translate(cx, cy); x.rotate(T * .05); for (let i = 0; i < 9; i++) { x.rotate(6.283 / 9); const gr = x.createLinearGradient(0, 0, W * .6, 0); gr.addColorStop(0, `rgba(255,220,140,${.16 + .08 * Math.sin(T * 1.7 + i)})`); gr.addColorStop(1, 'rgba(255,220,140,0)'); x.fillStyle = gr; x.beginPath(); x.moveTo(0, 0); x.lineTo(W * .6, -7); x.lineTo(W * .6, 7); x.fill() } x.restore();
+      for (const p of P) { const a = .35 + .35 * Math.sin(T * 2 + p.ph); x.fillStyle = `rgba(235,175,60,${a})`; x.beginPath(); x.arc(p.x + Math.sin(T * .4 + p.ph) * 6, p.y + Math.cos(T * .3 + p.ph) * 4, p.s, 0, 6.283); x.fill() }
+    }
+    if (CLOUDY[kind]) {
+      const [, wash, col, a] = CLOUDY[kind];
+      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgba(${col},${wash})`); g.addColorStop(kind === 2 ? .5 : .85, `rgba(${col},${wash * .35})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      for (const cl of clouds) { cl.x += cl.v; if (cl.x - cl.r > W) cl.x = -cl.r; puff(cl.x, cl.y, cl.r, cl.sq, col, kind === 2 ? .45 : .5 + a); puff(cl.x + cl.r * .45, cl.y + cl.r * .1, cl.r * .7, cl.sq, col, kind === 2 ? .35 : .4 + a) }
+    }
+    if (kind === 10 && !RMW) {   // lightning: a bright flash with a forked bolt now and then
+      if (now > nextFlash) { flash = 1; nextFlash = now + rnd(2200, 6000); let bx = rnd(.25, .85) * W, by = -4; bolt = [[bx, by]]; while (by < H * rnd(.55, 1)) { bx += rnd(-14, 14); by += rnd(8, 18); bolt.push([bx, by]) } rumble = 1.4 }
+      if (flash > .02) { x.fillStyle = `rgba(235,240,255,${flash * .55})`; x.fillRect(-4, -4, W + 8, H + 8);
+        if (bolt && flash > .35) { x.strokeStyle = `rgba(255,255,255,${flash})`; x.shadowColor = 'rgba(170,200,255,.95)'; x.shadowBlur = 12; x.lineWidth = 2.2; x.beginPath(); bolt.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke(); x.shadowBlur = 0 }
+        flash *= flash > .6 ? .82 : .9; if (flash < .3 && Math.random() < .04) flash = .7 }
+    }
+    if (kind === 8 || kind === 9) {   // fog: white for a white-out, grey for extreme fog
+      const col = kind === 8 ? '250,252,255' : '128,134,140', base = kind === 8 ? .42 : .34;
+      x.fillStyle = `rgba(${col},${base})`; x.fillRect(0, 0, W, H);
+      for (const f of fog) { f.x += f.v; if (f.x - f.r > W) f.x = -f.r; if (f.x + f.r < 0) f.x = W + f.r; puff(f.x, f.y, f.r, .55, col, kind === 8 ? .55 : .5) }
+    }
+    const fl = FALL[kind];
+    if (fl) {
+      const [, sp, drift, ang, style] = fl;
+      for (const p of P) {
+        p.y += sp * (style === 'flake' ? p.s : .7 + p.s * .5); p.x += style === 'flake' ? Math.sin(p.y / 20) * drift + ang * p.s : drift * (.8 + p.s * .4);
+        if (p.y > H + 6) { p.y = -6; p.x = rnd(-.3, 1) * W } if (p.x > W + 10) p.x -= W + 20;
+        if (style === 'flake') { x.fillStyle = kind === 8 ? `rgba(150,170,190,${.8 * p.o})` : `rgba(110,140,165,${.8 * p.o})`; x.fillRect(p.x, p.y, p.s + .5, p.s + .5) }
+        else if (style === 'streak') { x.strokeStyle = `rgba(115,140,165,${.55 * p.o})`; x.lineWidth = p.s * .8; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - drift * 4, p.y - sp * 4); x.stroke() }
+        else { const r = .9 + p.s * .9; const g = x.createRadialGradient(p.x - r * .35, p.y - r * .35, 0, p.x, p.y, r); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(.5, 'rgba(196,214,230,.9)'); g.addColorStop(1, 'rgba(110,135,160,.85)'); x.fillStyle = g; x.beginPath(); x.arc(p.x, p.y, r, 0, 6.283); x.fill() }
+      }
+    }
+    if (kind === 12) {   // wind vortex: gust ribbons and grit circling the middle of the card
+      const cx = W * .55, cy = H * .5, R = Math.max(W, H) * .62;
+      for (let i = 0; i < 6; i++) { const a0 = T * 1.6 + i * 1.047, rr = R * (.25 + .12 * i); x.strokeStyle = `rgba(105,130,150,${.32 - i * .03})`; x.lineWidth = 2.4 - i * .25; x.lineCap = 'round'; x.beginPath(); x.ellipse(cx, cy, rr, rr * .42, -.25, a0, a0 + 1.9); x.stroke() }
+      for (const p of P) { p.a += .03 * p.s / (p.r + .15); const rr = R * p.r; x.fillStyle = `rgba(110,135,155,${p.o})`; x.fillRect(cx + Math.cos(p.a) * rr, cy + Math.sin(p.a) * rr * .42, 1.6, 1.6) }
+    }
+    x.restore();
+  }
+  if (!RMW) requestAnimationFrame(frame); else { kind = (S && S.weather && S.weather.id) || 0; resize(); setTimeout(() => frame(performance.now()), 300) }
+  window.iwdWx = id => { forced = id };
+}
 
 // ---------------- icons (carved-tablet style) ----------------
 const INK = '#2b1d12', PAR = '#f6efdc';
