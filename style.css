@@ -446,9 +446,6 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 .kick.sub{margin:10px 0 14px}
 /* the close X: two strokes of ink, no button box */
 #drawer .x,.jhead .x,#viewer .x{font-size:0!important;color:transparent;background:none!important;border:0!important;box-shadow:none!important;width:42px;height:42px;min-height:0;padding:0}
-#drawer .x::before,.jhead .x::before,#viewer .x::before{content:"";position:absolute;inset:8px;background:url(orn/ink-x.svg) center/contain no-repeat;transition:transform .2s}
-#viewer .x::before{background-image:url(orn/ink-x-red.svg);filter:brightness(1.9)}
-#drawer .x:hover::before,.jhead .x:hover::before{background-image:url(orn/ink-x-red.svg);transform:rotate(-8deg) scale(1.08)}
 #drawer .x:focus-visible,.jhead .x:focus-visible{outline:2px solid var(--gold2);outline-offset:-2px;border-radius:50%}
 /* every picture below its text, one frame size; tap to see the whole image */
 .entry img.pic.wide{display:block;width:100%;height:auto;aspect-ratio:3/2;max-height:none;object-fit:cover;object-position:center 32%;margin-top:12px;cursor:zoom-in}
@@ -476,29 +473,27 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 .plist.compact .ji{width:20px;height:20px}
 .plist.compact .jrow .fell{font-size:15.5px}.plist.compact .jrow small{font-size:12.5px}
 
-/* ================= blackletter headers (Atlas look) ================= */
-@font-face{font-family:"Grenze Gotisch";src:url(fonts/grenze-gotisch-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
-#drawer h2,.jplate h2,.jhead h1{font-family:"Grenze Gotisch","IM Fell English",serif;font-weight:600;letter-spacing:.005em;color:#1f2747;text-shadow:0 1px 0 rgba(255,255,255,.6)}
-#drawer h2{font-size:42px;line-height:1}
-.jplate h2{font-size:38px}.jhead h1{font-size:44px;letter-spacing:.02em}
-#drawer h2::first-letter,.jplate h2::first-letter,.jhead h1::first-letter{font-size:1.16em;line-height:.9;color:#9b1b12;text-shadow:0 1px 0 rgba(255,255,255,.5),1px 2px 2px rgba(90,20,10,.25)}
-.townhead{align-items:flex-start}
-.townhead h2{margin-top:-2px}
-/* labels and tabs in engraved small caps */
-.facts dt{font:13px/1.5 "IM Fell English SC",serif;letter-spacing:.14em;text-transform:uppercase;color:var(--rubric)}
-.tabs button{font:15.5px "IM Fell English SC","IM Fell English",serif;letter-spacing:.08em;color:#3b2a1a;padding:7px 13px}
-.tabs button.on{color:var(--rubric);background:linear-gradient(#fffaf0,var(--parch));box-shadow:inset 0 2px 0 var(--gold)}
-.jtabs button{font-family:"IM Fell English SC","IM Fell English",serif;letter-spacing:.08em}
-#drawer h4{font-size:21px}
-/* the illuminated red X */
-#drawer .x,.jhead .x{background:none!important}
-#drawer .x::before,.jhead .x::before,#viewer .x::before{inset:5px;background:url(orn/x-illum.webp) center/contain no-repeat!important;filter:drop-shadow(0 1px 1px rgba(60,20,5,.35));transition:transform .2s,filter .2s}
-#viewer .x::before{filter:drop-shadow(0 0 4px rgba(0,0,0,.6))}
-#drawer .x:hover::before,.jhead .x:hover::before{transform:rotate(-10deg) scale(1.1);filter:drop-shadow(0 2px 3px rgba(60,20,5,.45)) brightness(1.08)}
-@media(max-width:600px),(max-height:500px){#drawer h2{font-size:34px}.jhead h1{font-size:34px}.jplate h2{font-size:30px}.tabs button{font-size:14px;padding:6px 10px}}
-#drawer h2{font-size:38px}
-.townhead h2{white-space:nowrap;font-size:clamp(28px,8.4cqw,38px)}
+/* ================= uncial headers (Atlas look) ================= */
+@font-face{font-family:"Uncial Antiqua";src:url(fonts/uncial-antiqua-latin-400-normal.woff2) format("woff2");font-display:swap}
 #drawer{container-type:inline-size}
-.facts dt{letter-spacing:.1em}
-.tabs button{letter-spacing:.04em;padding:7px 11px;font-size:15px}
-@media(max-width:600px),(max-height:500px){.tabs button{font-size:14px;padding:6px 9px}}
+#drawer h2,.jplate h2,.jhead h1{font-family:"Uncial Antiqua","IM Fell English",serif;font-weight:400;letter-spacing:0;color:#1f2747;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+#drawer h2{font-size:32px;line-height:1.08}
+.townhead{align-items:flex-start}
+.townhead h2{margin-top:2px;white-space:nowrap;font-size:clamp(22px,7.2cqw,32px)!important}
+.jplate h2{font-size:30px}.jhead h1{font-size:36px}
+#drawer h2::first-letter,.jplate h2::first-letter,.jhead h1::first-letter{font-size:1.08em;line-height:.9;color:#9b1b12;text-shadow:0 1px 0 rgba(255,255,255,.5)}
+/* labels and tabs in engraved small caps */
+.facts dt{font:13px/1.5 "IM Fell English SC",serif;letter-spacing:.1em;text-transform:uppercase;color:var(--rubric)}
+.tabs button{font:15px "IM Fell English SC","IM Fell English",serif;letter-spacing:.04em;color:#3b2a1a;padding:7px 11px}
+.tabs button.on{color:var(--rubric);background:linear-gradient(#fffaf0,var(--parch));box-shadow:inset 0 2px 0 var(--gold)}
+.jtabs button{font-family:"IM Fell English SC","IM Fell English",serif;letter-spacing:.06em}
+#drawer h4{font-size:21px}
+/* the close button: a red uncial X */
+#drawer .x,.jhead .x,#viewer .x{background:none!important;border:0!important;box-shadow:none!important}
+#drawer .x::before,.jhead .x::before,#viewer .x::before{content:"X";position:absolute;inset:0;display:grid;place-items:center;background:none!important;
+ font:30px/1 "Uncial Antiqua",serif;color:#9b1b12;text-shadow:0 1px 0 rgba(255,255,255,.6);transition:transform .2s,color .2s}
+#viewer .x::before{color:#e0453a;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+#drawer .x:hover::before,.jhead .x:hover::before{transform:rotate(-8deg) scale(1.1);color:#c1271b}
+@media(max-width:600px),(max-height:500px){#drawer h2{font-size:27px}.jhead h1{font-size:28px}.jplate h2{font-size:25px}.tabs button{font-size:14px;padding:6px 9px}}
+.townhead{margin-right:40px}
+.townhead h2{font-size:clamp(20px,6.3cqw,30px)!important}
