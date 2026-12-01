@@ -505,3 +505,14 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 #drawer .x:hover,.jhead .x:hover{border-color:#9b1b12!important;background:linear-gradient(#fffaf0,#f1e5c6)!important}
 #drawer .x:hover::before,.jhead .x:hover::before{transform:none}
 .townhead{margin-right:42px}
+/* tabs: fit the panel, never show scrollbars */
+.tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;padding-top:3px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:1 1 auto;min-width:0;white-space:nowrap;padding:7px 8px;font-size:14.5px;letter-spacing:.02em;text-align:center}
+.tabs button.on{top:0;padding-bottom:7px;margin-bottom:-1.5px}
+@media(max-width:600px),(max-height:500px){.tabs button{font-size:13.5px;padding:6px 6px}}
+.tabs{padding-right:0}
+.tabs button{flex:1 0 auto;min-width:max-content}
+.tabs button{font-size:13.5px;letter-spacing:0;padding:7px 6px}
+.tabs button:last-child{margin-right:0}
+@media(max-width:600px),(max-height:500px){.tabs button{font-size:13px;padding:6px 5px}}
