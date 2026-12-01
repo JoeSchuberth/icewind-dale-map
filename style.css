@@ -234,7 +234,7 @@ input,select,textarea{background:#fffdf6;border-color:#c9b78c}
  #wx{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 124px)}
  #trip{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 120px)}
 }
-.dayimg{filter:saturate(.8)}
+.dayimg{}  /* saturation is baked into map.webp; a CSS filter here made zooms re-filter 6 megapixels every frame */
 .nightimg{transition:opacity 1.4s ease}
 @media(prefers-reduced-motion:reduce){.nightimg{transition:none}}
 
@@ -556,3 +556,9 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 #wx .chip{background:rgba(250,244,228,.92)}
 #wx .muted,#wxl{color:#5b4532}
 #wx .muted:first-child{color:#5b4532}
+
+/* the night map is fully off the page when it isn't showing, so the browser doesn't keep drawing it */
+.nightimg.off{visibility:hidden}
+/* sky layers: a fixed, masked window; the tiled texture inside it slides with transform only (no repaint) */
+.atmo{overflow:hidden;will-change:auto}
+.atmo>i{position:absolute;left:0;top:0;display:block;background-repeat:repeat;will-change:transform;backface-visibility:hidden}

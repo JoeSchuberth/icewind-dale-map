@@ -122,7 +122,8 @@ function drawTime() {
   const dt = dateOf(S.clock.day), il = moonIllum(S.clock.day);
   $('#cd').textContent = `${dt.label}, ${dt.year} DR`;
   $('#cs').textContent = `${fmtClock(S.clock.minute)} · Day ${S.clock.day} · moon ${Math.round(il * 100)}%`;
-  const L_ = lightNow(); nightImg.setOpacity(L_.phase === 'night' ? 1 : L_.phase === 'dusk' ? .5 : 0);
+  const L_ = lightNow(); { const op = L_.phase === 'night' ? 1 : L_.phase === 'dusk' ? .5 : 0, el = nightImg.getElement(); clearTimeout(nightImg._offT);
+    if (op > 0) { el && el.classList.remove('off'); nightImg.setOpacity(op) } else { nightImg.setOpacity(0); nightImg._offT = setTimeout(() => { const e = nightImg.getElement(); e && e.classList.add('off') }, 1500) } }
   document.body.classList.toggle('isnight', L_.phase === 'night');
 }
 document.getElementById('wx').addEventListener('click', e => { if (matchMedia('(max-width:600px),(max-height:500px)').matches && !e.target.closest('details')) document.getElementById('wx').classList.toggle('open') });
@@ -968,15 +969,17 @@ Promise.all([fetch('seed.json').then(r => r.json()), DM ? fetch('dm-sites.json')
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const atmoPane = map.createPane('atmo'); atmoPane.style.zIndex = 450; atmoPane.style.pointerEvents = 'none';
 const ATMO = [['cshadow', 'cloudshadow.webp', 900, 1.0, 7, 2.6], ['fog', 'fog.webp', 1300, 0.9, 3, 1], ['cloud', 'clouds.webp', 1000, 1.28, 7, 2.6]]
-  .map(([c, src, base, par, vx, vy]) => { const el = document.createElement('div'); el.className = 'atmo ' + c; el.style.backgroundImage = `url(${src})`; atmoPane.appendChild(el); return { el, base, par, vx, vy } });
+  .map(([c, src, base, par, vx, vy]) => { const el = document.createElement('div'); el.className = 'atmo ' + c; const tex = document.createElement('i'); tex.style.backgroundImage = `url(${src})`; el.appendChild(tex); atmoPane.appendChild(el); return { el, tex, base, par, vx, vy, T: 0, w: 0, h: 0 } });
 const t0 = performance.now();
 function atmo() {
   const sz = map.getSize(), tl = map.containerPointToLayerPoint([0, 0]), o = map.latLngToContainerPoint(ll(0, 0)), s = Math.pow(2, map.getZoom() * .55), t = RM ? 0 : (performance.now() - t0) / 1000;
   for (const a of ATMO) {
-    const T = a.base * s;
-    a.el.style.transform = `translate3d(${tl.x}px,${tl.y}px,0)`; a.el.style.width = sz.x + 'px'; a.el.style.height = sz.y + 'px';
-    a.el.style.backgroundSize = `${T}px ${T}px`;
-    a.el.style.backgroundPosition = `${o.x * a.par + a.vx * t}px ${o.y * a.par + a.vy * t}px`;
+    const T = Math.round(a.base * s);
+    a.el.style.transform = `translate3d(${tl.x}px,${tl.y}px,0)`;
+    if (a.w !== sz.x || a.h !== sz.y) { a.el.style.width = sz.x + 'px'; a.el.style.height = sz.y + 'px'; a.w = sz.x; a.h = sz.y; a.T = 0 }
+    if (Math.abs(T - a.T) > 2) { a.T = T; a.tex.style.backgroundSize = `${T}px ${T}px`; a.tex.style.width = (sz.x + 2 * T) + 'px'; a.tex.style.height = (sz.y + 2 * T) + 'px' }
+    const m = v => ((v % a.T) + a.T) % a.T - a.T;   // slide within one tile, so the layer never needs repainting
+    a.tex.style.transform = `translate3d(${m(o.x * a.par + a.vx * t)}px,${m(o.y * a.par + a.vy * t)}px,0)`;
   }
 }
 map.on('move zoom viewreset resize', atmo); atmo();
