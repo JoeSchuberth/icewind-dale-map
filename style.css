@@ -497,3 +497,11 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 @media(max-width:600px),(max-height:500px){#drawer h2{font-size:27px}.jhead h1{font-size:28px}.jplate h2{font-size:25px}.tabs button{font-size:14px;padding:6px 9px}}
 .townhead{margin-right:40px}
 .townhead h2{font-size:clamp(20px,6.3cqw,30px)!important}
+/* red X in a small gilt-edged parchment box, so it reads as a button */
+#drawer .x,.jhead .x{width:34px!important;height:34px!important;border-radius:4px;
+ background:linear-gradient(#fbf5e4,#eadcb6)!important;border:1px solid #b8913a!important;box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 1px 3px rgba(60,35,10,.3)!important}
+#drawer .x{margin:4px 2px 0 0}
+#drawer .x::before,.jhead .x::before{font-size:19px;padding-top:1px}
+#drawer .x:hover,.jhead .x:hover{border-color:#9b1b12!important;background:linear-gradient(#fffaf0,#f1e5c6)!important}
+#drawer .x:hover::before,.jhead .x:hover::before{transform:none}
+.townhead{margin-right:42px}
