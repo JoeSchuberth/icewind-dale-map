@@ -516,3 +516,12 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 .tabs button{font-size:13.5px;letter-spacing:0;padding:7px 6px}
 .tabs button:last-child{margin-right:0}
 @media(max-width:600px),(max-height:500px){.tabs button{font-size:13px;padding:6px 5px}}
+/* scrollbars: a slim gilt bar inside the paper, held between the rollers */
+@supports not selector(::-webkit-scrollbar){#drawer,.jlist,.jplate,.jroutes,#trip{scrollbar-width:thin;scrollbar-color:#b8913a #efe4c6}}
+#drawer::-webkit-scrollbar,.jlist::-webkit-scrollbar,.jplate::-webkit-scrollbar,.jroutes::-webkit-scrollbar,#trip::-webkit-scrollbar{width:10px;height:10px;background:#efe4c6}
+.jlist::-webkit-scrollbar,.jplate::-webkit-scrollbar,.jroutes::-webkit-scrollbar{background:transparent}
+#drawer::-webkit-scrollbar-track,.jlist::-webkit-scrollbar-track,.jplate::-webkit-scrollbar-track,.jroutes::-webkit-scrollbar-track,#trip::-webkit-scrollbar-track{background:linear-gradient(90deg,transparent 3px,rgba(120,85,30,.16) 3px 6px,transparent 6px);margin:8px 0}
+#drawer::-webkit-scrollbar-track{margin:40px 0 44px}
+#drawer::-webkit-scrollbar-thumb,.jlist::-webkit-scrollbar-thumb,.jplate::-webkit-scrollbar-thumb,.jroutes::-webkit-scrollbar-thumb,#trip::-webkit-scrollbar-thumb{background:linear-gradient(90deg,#8a6420,#e0bf68 45%,#a07c2c);border:1px solid #5d4114;border-radius:5px;min-height:40px}
+#drawer::-webkit-scrollbar-thumb:hover,.jlist::-webkit-scrollbar-thumb:hover,.jplate::-webkit-scrollbar-thumb:hover{background:linear-gradient(90deg,#9b1b12,#d2453a 45%,#8c1d12)}
+#drawer::-webkit-scrollbar-corner{background:transparent}
