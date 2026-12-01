@@ -23,7 +23,7 @@ const short = t => String(t).replace(/\s*\(Session[^)]*\)/, '');
 
 // ---------------- rules data ----------------
 const WX = [null,
- { n: 'Clear Skies', d: 2, w: 'No wind', t: -50, thr: .5, e: ['Disadvantage on sight-based Perception'] },
+ { n: 'Clear Skies', d: 2, w: 'No wind', t: -50, thr: .5, e: [] },   // house rule: no dim-light Perception penalty under clear skies
  { n: 'Light Cloud Coverage', d: 1, w: 'Mild wind', t: -55, thr: .75, e: ['Disadvantage on sight-based Perception'] },
  { n: 'Overcast', d: 1, w: 'Moderate wind', t: -65, thr: 0, e: ['Disadvantage on ranged attacks', 'Sight-based Perception impossible', 'Disadvantage on attack rolls'] },
  { n: 'Storm Clouds', d: 1, w: 'Severe wind', t: -80, thr: 0, e: ['Disadvantage on ranged attacks', 'Disadvantage on hearing-based Perception', 'Sight-based Perception impossible', 'Disadvantage on attack rolls', 'Extreme cold: DC 10 Con save each hour or 1 Exhaustion (no cold resistance)'] },
@@ -132,7 +132,7 @@ function drawWx() {
   $('#wxn').textContent = e.n; $('#wxn').dataset.t = `${e.t}°F · ${Math.max(1, Math.round(w.left / 60))} h`;
   $('#wxc').innerHTML = [`${e.t}°F`, esc(e.w), `≈ ${Math.max(1, Math.round(w.left / 60))} h left`, pace < 1 ? `Travel ×${pace}` : 'Normal pace'].map(t => `<span class="chip">${t}</span>`).join('');
   $('#wxl').textContent = lightNow().text;
-  $('#wxe').innerHTML = e.e.map(x => `<li>${esc(x)}</li>`).join('');
+  $('#wxe').innerHTML = e.e.length ? e.e.map(x => `<li>${esc(x)}</li>`).join('') : '<li>No weather penalties</li>';
   const show = DM || w.showFc;
   $('#wxfd').style.display = show && w.fc.length ? '' : 'none';
   let t = S.clock.minute + w.left, acc = w.left;
