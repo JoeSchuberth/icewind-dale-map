@@ -384,15 +384,15 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 #drawer.open{visibility:visible;clip-path:inset(0 0 0 0);transition:clip-path .75s cubic-bezier(.6,.02,.25,1),visibility 0s}
 #rods{position:fixed;top:0;bottom:0;right:0;width:min(440px,100vw);z-index:1001;pointer-events:none;visibility:hidden;transition:visibility 0s .75s}
 #rods.open{visibility:visible;transition:visibility 0s}
-.rod{position:absolute;left:-7px;right:-7px;height:20px;border-radius:10px;
+#rods .rod{position:absolute;left:-7px;right:-7px;height:20px;border-radius:10px;
  background:linear-gradient(90deg,#d9b65a 0 9px,transparent 9px calc(100% - 9px),#d9b65a calc(100% - 9px)),linear-gradient(180deg,#3a2414,#8a5a33 30%,#c08a55 45%,#6b4426 75%,#2a180c);
  box-shadow:0 4px 10px rgba(0,0,0,.45),inset 0 -1px 0 rgba(0,0,0,.4)}
-.rod::before,.rod::after{content:"";position:absolute;top:-3px;width:14px;height:26px;border-radius:7px;background:radial-gradient(circle at 40% 35%,#f6dc8c,#b8913a 55%,#6d5219);box-shadow:0 2px 5px rgba(0,0,0,.4)}
-.rod::before{left:-6px}.rod::after{right:-6px}
-.rod.top{top:4px}
-.rod.bot{top:4px;transition:top .75s cubic-bezier(.6,.02,.25,1)}
+#rods .rod::before,#rods .rod::after{content:"";position:absolute;top:-3px;width:14px;height:26px;border-radius:7px;background:radial-gradient(circle at 40% 35%,#f6dc8c,#b8913a 55%,#6d5219);box-shadow:0 2px 5px rgba(0,0,0,.4)}
+#rods .rod::before{left:-6px}#rods .rod::after{right:-6px}
+#rods .rod.top{top:4px}
+#rods .rod.bot{top:4px;transition:top .75s cubic-bezier(.6,.02,.25,1)}
 #rods.open .rod.bot{top:calc(100% - 24px)}
-@media(prefers-reduced-motion:reduce){#drawer,#drawer.open,.rod.bot{transition:none}}
+@media(prefers-reduced-motion:reduce){#drawer,#drawer.open,#rods .rod.bot{transition:none}}
 /* journal */
 #journal{position:fixed;inset:0;z-index:1500;display:grid;place-items:center;background:rgba(4,8,14,.62);backdrop-filter:blur(3px);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
 #journal.open{opacity:1;visibility:visible;transition:opacity .3s}
