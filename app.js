@@ -903,8 +903,10 @@ function flyover() {
   sky.innerHTML = `<div class="rshadow">${ROC}</div><div class="rbird">${ROC}</div>`;
   const y0 = H_ * (.18 + Math.random() * .25), y1 = H_ * (.12 + Math.random() * .4), cy = Math.min(y0, y1) - H_ * .12;
   const P = u => { const x = dir > 0 ? -w + (W_ + 2 * w) * u : W_ + w - (W_ + 2 * w) * u, y = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * cy + u * u * y1; return [x, y] };
-  const frames = (dx, dy, sc) => Array.from({ length: 31 }, (_, i) => { const u = i / 30, [x, y] = P(u), [x2, y2] = P(Math.min(1, u + .02)), [xa, ya] = P(Math.max(0, u - .02)), ang = Math.atan2(y2 - ya, x2 - xa) * 180 / Math.PI, k = sc * (.85 + .3 * Math.sin(Math.PI * u));
-    return { transform: `translate(${x + dx - w * .583}px,${y + dy - w * .333}px) rotate(${ang}deg) scale(${k})` } });
+  // headings unwrapped so a right-to-left flight never jumps from +180° to -180° (which made her spin)
+  const ang = []; for (let i = 0; i <= 30; i++) { const u = i / 30, [x2, y2] = P(Math.min(1, u + .02)), [xa, ya] = P(Math.max(0, u - .02)); let a = Math.atan2(y2 - ya, x2 - xa) * 180 / Math.PI; if (i) { while (a - ang[i - 1] > 180) a -= 360; while (a - ang[i - 1] < -180) a += 360 } ang.push(a) }
+  const frames = (dx, dy, sc) => ang.map((a, i) => { const u = i / 30, [x, y] = P(u), k = sc * (.85 + .3 * Math.sin(Math.PI * u));
+    return { transform: `translate(${x + dx - w * .583}px,${y + dy - w * .333}px) rotate(${a}deg) scale(${k})` } });
   const dur = 11000, ease = 'cubic-bezier(.35,.05,.6,.95)';
   sky.querySelector('.rbird').style.width = sky.querySelector('.rshadow').style.width = w + 'px';
   sky.querySelector('.rbird').animate(frames(0, 0, 1), { duration: dur, easing: ease, fill: 'forwards' });
