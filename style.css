@@ -505,18 +505,3 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 #drawer .x:hover,.jhead .x:hover{border-color:#9b1b12!important;background:linear-gradient(#fffaf0,#f1e5c6)!important}
 #drawer .x:hover::before,.jhead .x:hover::before{transform:none}
 .townhead{margin-right:42px}
-/* larger uncial titles; town name on its own line, crest beside the facts */
-#drawer h2{font-size:40px}
-.jplate h2{font-size:38px}.jhead h1{font-size:46px}
-#drawer .townhead{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"k k" "t t" "c f";column-gap:16px;align-items:center;margin:2px 0 4px}
-#drawer .townhead>div{display:contents}
-#drawer .townhead .kick{grid-area:k;margin-right:44px}
-#drawer .townhead h2{grid-area:t;margin:0 44px 6px 0;white-space:normal;text-wrap:balance;font-size:clamp(30px,11cqw,42px)!important}
-#drawer .townhead img{grid-area:c;width:84px;align-self:start;margin-top:2px}
-#drawer .townhead .facts{grid-area:f;margin:0}
-@media(max-width:600px),(max-height:500px){#drawer h2{font-size:34px}.jhead h1{font-size:36px}.jplate h2{font-size:31px}#drawer .townhead img{width:64px}#drawer .townhead h2{font-size:clamp(28px,10.5cqw,36px)!important}}
-/* one line per town name: title sits below the X row so it can use the full width */
-#drawer .townhead .kick{margin-bottom:14px}
-#drawer .townhead h2{margin:0 0 6px;white-space:nowrap;font-size:38px!important}
-@media(max-width:600px),(max-height:500px){#drawer .townhead h2{font-size:34px!important}}
-#drawer>h2{margin-right:44px;text-wrap:balance}
