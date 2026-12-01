@@ -370,15 +370,10 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 @keyframes aurDrift{0%{transform:translateX(-3%) skewX(-4deg)}100%{transform:translateX(3%) skewX(5deg)}}
 /* Auril's roc */
 #sky{position:fixed;inset:0;z-index:415;pointer-events:none;overflow:hidden}
-#sky>div{position:absolute;left:0;top:0;transform-origin:58% 50%}
-#sky .roc{display:block;width:100%;height:auto;overflow:visible}
-#sky .rbird .bird{mix-blend-mode:screen;filter:drop-shadow(0 0 8px rgba(110,240,210,.8)) drop-shadow(0 0 26px rgba(140,160,255,.55))}
-#sky .rbird .trail{filter:blur(6px);mix-blend-mode:screen;animation:trail 1.6s ease-in-out infinite alternate}
-@keyframes trail{to{transform:translateY(6px) scaleY(1.15)}}
-#sky .fx{fill:none;stroke:rgba(110,100,190,.55);stroke-width:2.5;stroke-linecap:round}
-#sky .rshadow .bird{fill:#06101a;opacity:.5;filter:blur(8px)}#sky .rshadow .rider,#sky .rshadow .fx,#sky .rshadow .trail{display:none}
-#sky .wings{transform-origin:20px 0;animation:flap 2.2s ease-in-out infinite}
-@keyframes flap{0%,100%{transform:scaleY(1)}45%{transform:scaleY(.72)}}
+#sky>div{position:absolute;left:0;top:0;transform-origin:53.6% 50%}
+#sky img{display:block;width:100%;height:auto}
+#sky .rbird img{filter:drop-shadow(0 0 14px rgba(110,240,210,.55))}
+#sky .rshadow img{filter:brightness(0) blur(7px);opacity:.5}
 /* panels unroll like a scroll: two turned rods, the lower one carries the paper down */
 #drawer{visibility:hidden;transform:none!important;clip-path:inset(0 0 calc(100% - 22px) 0);transition:clip-path .75s cubic-bezier(.6,.02,.25,1),visibility 0s .75s;padding-top:34px}
 #drawer.open{visibility:visible;clip-path:inset(0 0 0 0);transition:clip-path .75s cubic-bezier(.6,.02,.25,1),visibility 0s}

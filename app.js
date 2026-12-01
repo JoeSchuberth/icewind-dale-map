@@ -896,25 +896,28 @@ if (!RM) { let last = 0; const tick = now => { if (now - last > 40) { atmo(); la
 document.body.insertAdjacentHTML('beforeend', '<div id="vig" aria-hidden="true"></div><div id="aur" aria-hidden="true"></div><div id="sky" aria-hidden="true"></div>');
 
 // ---------- Auril on her roc, sweeping over the Dale at night ----------
-const ROC = `<svg viewBox="-420 -240 720 480" class="roc"> <defs> <radialGradient id="rwg" gradientUnits="userSpaceOnUse" cx="10" cy="0" r="230"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".35" stop-color="#e3e6ff" stop-opacity=".9"/><stop offset=".7" stop-color="#a9a2ee" stop-opacity=".78"/><stop offset="1" stop-color="#6fe9d2" stop-opacity=".7"/></radialGradient> <linearGradient id="rtr" gradientUnits="userSpaceOnUse" x1="-60" y1="0" x2="-420" y2="0"><stop offset="0" stop-color="#9ffbe4" stop-opacity=".85"/><stop offset=".5" stop-color="#5fd6c8" stop-opacity=".45"/><stop offset="1" stop-color="#7b6cff" stop-opacity="0"/></linearGradient> <radialGradient id="rlg"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#d8fff5"/><stop offset="1" stop-color="#5fe0c4" stop-opacity="0"/></radialGradient> <g id="rwing"> <path d="M38 -20C66 -98 44 -170 0 -222L-12 -208L-22 -222L-33 -204L-46 -214L-52 -194L-68 -198L-66 -175Q-76 -146 -70 -122Q-84 -112 -74 -93Q-88 -80 -76 -64Q-88 -50 -70 -38Q-60 -24 -34 -22Z"/> <path class="fx" d="M28 -40Q8 -110 -18 -200M12 -34Q-12 -100 -42 -182M-4 -30Q-30 -84 -58 -150M-20 -27Q-44 -60 -66 -96"/> </g> </defs> <g class="trail"><path d="M-60 -10C-140 -40 -200 30 -280 -10S-380 -50 -420 -20" stroke="url(#rtr)" stroke-width="26" fill="none" stroke-linecap="round"/><path d="M-60 10C-150 50 -230 -20 -300 20S-390 50 -420 30" stroke="url(#rtr)" stroke-width="18" fill="none" stroke-linecap="round" opacity=".7"/></g> <g class="bird" fill="url(#rwg)"> <g transform="translate(20 0) scale(1.05 1.3) translate(-20 0)"><g class="wings"><use href="#rwing"/><use href="#rwing" transform="scale(1,-1)"/></g></g> <path d="M-150 -46L-58 -17Q-20 -30 40 -24Q88 -26 108 -16L150 0L108 16Q88 26 40 24Q-20 30 -58 17L-150 46Q-170 0 -150 -46Z"/> <path class="fx" d="M-140 -30L-70 -10M-145 0L-70 0M-140 30L-70 10"/> </g> <g class="rider"><path d="M-36 -14L14 -7L14 7L-36 14Q-46 0 -36 -14Z" fill="#f2f7ff" opacity=".95"/><circle cx="18" cy="0" r="9" fill="#ffffff"/><path d="M20 -6L46 -24" stroke="#f2f7ff" stroke-width="4" stroke-linecap="round"/><circle cx="48" cy="-26" r="26" fill="url(#rlg)"/><path d="M48 -36V-16M38 -26H58M41 -33L55 -19M55 -33L41 -19" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g> </svg>`;
+
+let flyN = 0;
 function flyover() {
   if (!document.body.classList.contains('isnight') || document.hidden) return;
-  const sky = $('#sky'), W_ = innerWidth, H_ = innerHeight, w = Math.max(260, Math.min(520, W_ * .36)), dir = Math.random() < .5 ? 1 : -1;
-  sky.innerHTML = `<div class="rshadow">${ROC}</div><div class="rbird">${ROC}</div>`;
+  const sky = $('#sky'), W_ = innerWidth, H_ = innerHeight, w = Math.max(220, Math.min(440, W_ * .3)), dir = Math.random() < .5 ? 1 : -1;
+  sky.innerHTML = `<div class="rshadow"><img src="roc.webp" alt=""></div><div class="rbird"><img src="roc.webp" alt=""></div>`;
   const y0 = H_ * (.18 + Math.random() * .25), y1 = H_ * (.12 + Math.random() * .4), cy = Math.min(y0, y1) - H_ * .12;
   const P = u => { const x = dir > 0 ? -w + (W_ + 2 * w) * u : W_ + w - (W_ + 2 * w) * u, y = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * cy + u * u * y1; return [x, y] };
   // headings unwrapped so a right-to-left flight never jumps from +180° to -180° (which made her spin)
   const ang = []; for (let i = 0; i <= 30; i++) { const u = i / 30, [x2, y2] = P(Math.min(1, u + .02)), [xa, ya] = P(Math.max(0, u - .02)); let a = Math.atan2(y2 - ya, x2 - xa) * 180 / Math.PI; if (i) { while (a - ang[i - 1] > 180) a -= 360; while (a - ang[i - 1] < -180) a += 360 } ang.push(a) }
   const frames = (dx, dy, sc) => ang.map((a, i) => { const u = i / 30, [x, y] = P(u), k = sc * (.85 + .3 * Math.sin(Math.PI * u));
-    return { transform: `translate(${x + dx - w * .583}px,${y + dy - w * .333}px) rotate(${a}deg) scale(${k})` } });
+    // flying left: mirror the sprite rather than turning it upside down, so Auril stays on top
+    let r = a; if (dir < 0) { r = a - 180; while (r > 180) r -= 360; while (r < -180) r += 360 }
+    return { transform: `translate(${x + dx - w * .536}px,${y + dy - w * .5}px) rotate(${r}deg) scale(${dir < 0 ? -k : k},${k})` } });
   const dur = 11000, ease = 'cubic-bezier(.35,.05,.6,.95)';
   sky.querySelector('.rbird').style.width = sky.querySelector('.rshadow').style.width = w + 'px';
   sky.querySelector('.rbird').animate(frames(0, 0, 1), { duration: dur, easing: ease, fill: 'forwards' });
   sky.querySelector('.rshadow').animate(frames(w * .22, w * .5, .8), { duration: dur, easing: ease, fill: 'forwards' });
   const aur = $('#aur'); aur.animate([{ opacity: aur.dataset.base || 0 }, { opacity: 1, offset: .4 }, { opacity: 1, offset: .65 }, { opacity: aur.dataset.base || 0 }], { duration: dur + 2500, easing: 'ease-in-out' });
-  setTimeout(() => { sky.innerHTML = '' }, dur + 200);
+  const me = ++flyN; setTimeout(() => { if (flyN === me) sky.innerHTML = '' }, dur + 200);
 }
-const nightSky = () => { const n = document.body.classList.contains('isnight'); $('#aur').dataset.base = n && S.aurora ? .35 : 0; $('#aur').style.opacity = $('#aur').dataset.base };
+const nightSky = () => { const n = document.body.classList.contains('isnight'); if (n && !window.__rocPre) { window.__rocPre = new Image(); window.__rocPre.src = 'roc.webp' } $('#aur').dataset.base = n && S.aurora ? .35 : 0; $('#aur').style.opacity = $('#aur').dataset.base };
 new MutationObserver(nightSky).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 let flyT = null; const sched = (ms) => { clearTimeout(flyT); flyT = setTimeout(() => { flyover(); sched(60000 + Math.random() * 60000) }, ms) };
 if (!RM) sched(5000);
