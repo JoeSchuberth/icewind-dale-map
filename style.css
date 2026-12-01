@@ -562,3 +562,25 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 /* sky layers: a fixed, masked window; the tiled texture inside it slides with transform only (no repaint) */
 .atmo{overflow:hidden;will-change:auto}
 .atmo>i{position:absolute;left:0;top:0;display:block;background-repeat:repeat;will-change:transform;backface-visibility:hidden}
+
+/* ================= pre-launch mobile sweep fixes ================= */
+/* session chips: thumb-sized on touch screens */
+@media(pointer:coarse){.sess .chip.sc{min-height:38px;min-width:42px;justify-content:center;padding:0 10px;font-size:14px}.sess{gap:7px}}
+/* small kicker lines wrap cleanly, diamonds stay with the words */
+.kick{display:block;line-height:1.5}
+.kick::before,.kick::after{display:inline-block;vertical-align:.18em;margin:0 8px 0 0}
+.kick::after{margin:0 0 0 8px}
+@media(max-width:600px){.kick{letter-spacing:.12em;font-size:12px}}
+/* very narrow phones (360px): toolbar and tab labels fit */
+@media(max-width:380px){#bar button{padding-left:2px!important;padding-right:2px!important}#bar button::after{font-size:12.5px;letter-spacing:0}.tabs button{font-size:12.5px;padding:6px 4px}}
+/* tablets (iPad portrait and landscape): short toolbar labels, weather card clear of the toolbar,
+   and while a panel is open the toolbar and weather step aside like on a sideways phone */
+@media(min-width:601px) and (max-width:1199px) and (min-height:501px){
+ #bar button{font-size:0!important}
+ #bar button::after{content:attr(data-s);font:15px "IM Fell English SC","IM Fell English",serif;letter-spacing:.04em}
+ #wx{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 150px)}
+ body.drawer-open #bar,body.drawer-open #wx{opacity:0;pointer-events:none}
+ #bar,#wx{transition:opacity .25s}
+}
+/* sideways phone: route planner hangs from the top and stops above the toolbar */
+@media(max-height:500px) and (min-width:601px){#trip{top:max(8px,env(safe-area-inset-top));bottom:auto;max-height:calc(100dvh - 86px);overflow:auto}}
