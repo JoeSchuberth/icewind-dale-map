@@ -274,9 +274,15 @@ const ICON = {
 };
 const QICON = n => art('quest', '', n > 1 ? `<b class="n">${n}</b>` : '');
 let arranging = false;
-const pin = (x, y, html, label, fn, onDrag) => { const drag = DM && arranging && !!onDrag; const m = L.marker(ll(x, y), { icon: L.divIcon({ className: drag ? 'arrange' : '', html, iconSize: [0, 0] }), draggable: drag, autoPan: true }).addTo(pinLayer);
+// Pins are kept between redraws: a pin whose place and look haven't changed is reused, not rebuilt,
+// so an edit elsewhere doesn't make every pin's image blink out and back.
+let PIN_OLD = new Map(), PIN_NOW = new Map();
+const takePin = (key, make) => { const old = PIN_OLD.get(key); let m; if (old && old.length) { m = old.pop(); m.off('click').off('dragend') } else m = make().addTo(pinLayer); (PIN_NOW.get(key) || PIN_NOW.set(key, []).get(key)).push(m); return m };
+const pin = (x, y, html, label, fn, onDrag) => { const drag = DM && arranging && !!onDrag;
+  const m = takePin(`p|${x},${y}|${drag}|${html}`, () => L.marker(ll(x, y), { icon: L.divIcon({ className: drag ? 'arrange' : '', html, iconSize: [0, 0] }), draggable: drag, autoPan: true }));
   if (drag) m.on('dragend', () => { const p = m.getLatLng(); onDrag(Math.round(p.lng), Math.round(H - p.lat)); changed(); render() }); if (fn) m.on('click', e => { L.DomEvent.stopPropagation(e); fn(e); if (!routing && !pickMode && !painting && drawer.classList.contains('open')) focusPx(x, y) });
-  if (label) L.marker(ll(x, y), { icon: L.divIcon({ className: '', html: `<div class="lbl">${esc(label)}</div>`, iconSize: [0, 0] }), interactive: false }).addTo(pinLayer); return m };
+  if (label) takePin(`l|${x},${y}|${label}`, () => L.marker(ll(x, y), { icon: L.divIcon({ className: '', html: `<div class="lbl">${esc(label)}</div>`, iconSize: [0, 0] }), interactive: false })); return m };
+function render() { PIN_OLD = PIN_NOW; PIN_NOW = new Map(); render0(); for (const list of PIN_OLD.values()) for (const m of list) pinLayer.removeLayer(m); PIN_OLD = new Map() }
 
 // ---------------- derived data ----------------
 function locations() {
@@ -308,8 +314,8 @@ function roadPath(a, b) {
 // ---------------- render ----------------
 let pickMode = null, painting = false, selRoute = null; // {type:'add'|'move'|'party', id}
 function applyTerrain() { const T = S.terrain || {}; for (const [k, h] of HX) h.t = T[k] || h.t0 }
-function render() {
-  applyTerrain(); pinLayer.clearLayers(); tradeLayer.clearLayers(); if (painting) drawPaint();
+function render0() {
+  applyTerrain(); tradeLayer.clearLayers(); if (painting) drawPaint();
   const locs = locations(); LOC = Object.fromEntries(locs.map(l => [l.id, l]));
   for (const l of locs) {
     const [x, y] = l.px;
