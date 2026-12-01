@@ -196,7 +196,7 @@ body.tv #wx{bottom:20px;width:350px}
 a{color:var(--lapis)}
 
 /* illuminated drop capital on the first paragraph of a page */
-#tb>.entry.dc>p:first-of-type::first-letter,#drawer>.entry.dc>p:first-of-type::first-letter,#drawer>p:first-of-type::first-letter{
+.jplate>.entry.dc>p:first-of-type::first-letter,#tb>.entry.dc>p:first-of-type::first-letter,#drawer>.entry.dc>p:first-of-type::first-letter,#drawer>p:first-of-type::first-letter{
  float:left;font:400 3.1em/.82 "IM Fell English",Georgia,serif;color:#eef3fa;padding:9px 9px 6px;margin:5px 10px 0 0;
  background:radial-gradient(circle at 35% 30%,#4a6fae,var(--lapis) 60%,#1e3560);border:2px solid var(--gold);
  box-shadow:0 0 0 1px var(--gold2),inset 0 0 0 1px rgba(255,255,255,.25),0 2px 3px rgba(60,40,10,.35);text-shadow:0 1px 0 #142544}
@@ -341,7 +341,7 @@ input,select,textarea{background:#fffdf6;border-color:#c9b78c}
 #clock::after{background:var(--flk) 4px 50%/14px 14px no-repeat,var(--flk) calc(100% - 4px) 50%/14px 14px no-repeat}
 #drawer h2::after{width:260px;max-width:100%;height:24px;margin-top:8px;background:var(--orn) left center/contain no-repeat}
 #drawer{background:var(--band) 9px 0/26px 56px repeat-y,var(--paper),var(--mottle),linear-gradient(90deg,var(--parch3),var(--parch2) 3%,var(--parch) 12%,var(--parch) 94%,var(--parch2));background-attachment:local,local,local,local;padding-left:50px}
-#tb>.entry.dc>p:first-of-type::first-letter,#drawer>.entry.dc>p:first-of-type::first-letter,#drawer>p:first-of-type::first-letter{
+.jplate>.entry.dc>p:first-of-type::first-letter,#tb>.entry.dc>p:first-of-type::first-letter,#drawer>.entry.dc>p:first-of-type::first-letter,#drawer>p:first-of-type::first-letter{
  width:1.05em;text-align:center;padding:.2em .14em .14em;margin:4px 12px 0 0;color:var(--lapis);text-shadow:0 1px 0 rgba(255,255,255,.6);
  background:url(orn/dropcap.webp) center/100% 100% no-repeat;border:0;box-shadow:none}
 @media(max-width:600px),(max-height:500px){#drawer{background-position:5px 0,0 0,0 0,0 0;padding-left:40px}}
@@ -349,3 +349,91 @@ input,select,textarea{background:#fffdf6;border-color:#c9b78c}
 .pin.art.party{width:34px;height:44px;transform:translate(-17px,-44px)}
 .pin.art.party .pulse{top:100%;width:22px;height:22px;margin:-11px 0 0 -11px;border-color:rgba(201,161,59,.85)}
 .pin.art.tavern{width:36px;height:40px;transform:translate(-18px,-21px)}
+
+/* ================= game feel (prototype) ================= */
+/* sky: cloud shadows on the ground, drifting fog, clouds above; thinner over the middle of the screen */
+.atmo{position:absolute;left:0;top:0;background-repeat:repeat;will-change:transform,background-position;
+ -webkit-mask-image:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(0,0,0,.25) 30%,#000 95%);mask-image:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(0,0,0,.25) 30%,#000 95%)}
+.atmo.cshadow{opacity:.42}.atmo.fog{opacity:.38}.atmo.cloud{opacity:.8}
+body.isnight .atmo.cloud{opacity:.62;filter:brightness(.72) sepia(.15) hue-rotate(170deg) saturate(1.4)}
+body.isnight .atmo.fog{opacity:.3;filter:brightness(.62)}
+body.isnight .atmo.cshadow{opacity:.5}
+/* vignette */
+#vig{position:fixed;inset:0;z-index:410;pointer-events:none;
+ background:radial-gradient(ellipse 85% 80% at 50% 48%,transparent 55%,rgba(8,14,22,.38) 82%,rgba(4,8,14,.78) 100%),
+  linear-gradient(180deg,rgba(6,10,16,.35),transparent 14%,transparent 84%,rgba(6,10,16,.42))}
+body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transparent 45%,rgba(3,8,14,.55) 80%,rgba(1,4,8,.9) 100%),linear-gradient(180deg,rgba(2,6,12,.5),transparent 16%,transparent 82%,rgba(2,6,12,.55))}
+/* aurora band across the top of the sky */
+#aur{position:fixed;left:-10%;right:-10%;top:0;height:55vh;z-index:412;pointer-events:none;opacity:0;mix-blend-mode:screen;
+ background:radial-gradient(ellipse 40% 60% at 30% 10%,rgba(80,255,190,.8),transparent 70%),radial-gradient(ellipse 35% 50% at 62% 0,rgba(90,210,255,.6),transparent 70%),radial-gradient(ellipse 30% 45% at 85% 15%,rgba(150,120,255,.5),transparent 70%);
+ -webkit-mask-image:linear-gradient(#000 20%,transparent);mask-image:linear-gradient(#000 20%,transparent);filter:blur(8px);animation:aurDrift 18s ease-in-out infinite alternate}
+@keyframes aurDrift{0%{transform:translateX(-3%) skewX(-4deg)}100%{transform:translateX(3%) skewX(5deg)}}
+/* Auril's roc */
+#sky{position:fixed;inset:0;z-index:415;pointer-events:none;overflow:hidden}
+#sky>div{position:absolute;left:0;top:0;transform-origin:58% 50%}
+#sky .roc{display:block;width:100%;height:auto;overflow:visible}
+#sky .rbird .bird{mix-blend-mode:screen;filter:drop-shadow(0 0 8px rgba(110,240,210,.8)) drop-shadow(0 0 26px rgba(140,160,255,.55))}
+#sky .rbird .trail{filter:blur(6px);mix-blend-mode:screen;animation:trail 1.6s ease-in-out infinite alternate}
+@keyframes trail{to{transform:translateY(6px) scaleY(1.15)}}
+#sky .fx{fill:none;stroke:rgba(110,100,190,.55);stroke-width:2.5;stroke-linecap:round}
+#sky .rshadow .bird{fill:#06101a;opacity:.5;filter:blur(8px)}#sky .rshadow .rider,#sky .rshadow .fx,#sky .rshadow .trail{display:none}
+#sky .wings{transform-origin:20px 0;animation:flap 2.2s ease-in-out infinite}
+@keyframes flap{0%,100%{transform:scaleY(1)}45%{transform:scaleY(.72)}}
+/* panels unroll like a scroll: two turned rods, the lower one carries the paper down */
+#drawer{visibility:hidden;transform:none!important;clip-path:inset(0 0 calc(100% - 22px) 0);transition:clip-path .75s cubic-bezier(.6,.02,.25,1),visibility 0s .75s;padding-top:34px}
+#drawer.open{visibility:visible;clip-path:inset(0 0 0 0);transition:clip-path .75s cubic-bezier(.6,.02,.25,1),visibility 0s}
+#rods{position:fixed;top:0;bottom:0;right:0;width:min(440px,100vw);z-index:1001;pointer-events:none;visibility:hidden;transition:visibility 0s .75s}
+#rods.open{visibility:visible;transition:visibility 0s}
+.rod{position:absolute;left:-7px;right:-7px;height:20px;border-radius:10px;
+ background:linear-gradient(90deg,#d9b65a 0 9px,transparent 9px calc(100% - 9px),#d9b65a calc(100% - 9px)),linear-gradient(180deg,#3a2414,#8a5a33 30%,#c08a55 45%,#6b4426 75%,#2a180c);
+ box-shadow:0 4px 10px rgba(0,0,0,.45),inset 0 -1px 0 rgba(0,0,0,.4)}
+.rod::before,.rod::after{content:"";position:absolute;top:-3px;width:14px;height:26px;border-radius:7px;background:radial-gradient(circle at 40% 35%,#f6dc8c,#b8913a 55%,#6d5219);box-shadow:0 2px 5px rgba(0,0,0,.4)}
+.rod::before{left:-6px}.rod::after{right:-6px}
+.rod.top{top:4px}
+.rod.bot{top:4px;transition:top .75s cubic-bezier(.6,.02,.25,1)}
+#rods.open .rod.bot{top:calc(100% - 24px)}
+@media(prefers-reduced-motion:reduce){#drawer,#drawer.open,.rod.bot{transition:none}}
+/* journal */
+#journal{position:fixed;inset:0;z-index:1500;display:grid;place-items:center;background:rgba(4,8,14,.62);backdrop-filter:blur(3px);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+#journal.open{opacity:1;visibility:visible;transition:opacity .3s}
+#journal .book{position:relative;width:min(1080px,94vw);height:min(720px,88vh);display:grid;grid-template-rows:auto auto minmax(0,1fr);padding:22px 30px 26px;transform:scale(.96) translateY(10px);transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+#journal.open .book{transform:none}
+.jhead{display:flex;align-items:center;justify-content:center;position:relative}
+.jhead h1{margin:0;font-size:34px;font-weight:400;letter-spacing:.06em;color:var(--ink)}
+.jhead::after{content:"";position:absolute;left:50%;bottom:-20px;width:300px;max-width:70%;height:22px;transform:translateX(-50%);background:var(--orn) center/contain no-repeat}
+.jhead .x{position:absolute;right:-6px;top:-4px;width:40px;padding:0}
+.jtabs{display:flex;justify-content:center;gap:6px;margin:28px 0 14px;flex-wrap:wrap}
+.jtabs button{min-height:38px;padding:6px 18px;background:transparent;border:1px solid transparent;box-shadow:none;font-size:17px;color:var(--ink3)}
+.jtabs button b{font:12px/18px Georgia,serif;margin-left:7px;padding:0 6px;border-radius:9px;background:rgba(155,35,24,.12);color:var(--rubric)}
+.jtabs button[aria-selected=true]{color:var(--ink);border-color:var(--rule);background:linear-gradient(#f3e7c6,#e3cf9c)}
+.jwrap{display:grid;grid-template-columns:minmax(240px,34%) minmax(0,1fr);gap:22px;min-height:0}
+.jlist{list-style:none;margin:0;padding:4px 8px 4px 0;overflow-y:auto;border-right:1px solid var(--rule)}
+.jh{margin:14px 6px 4px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3)}
+.jrow{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:center;width:100%;text-align:left;margin:2px 0;padding:8px 10px;min-height:52px;background:transparent;border:1px solid transparent;box-shadow:none;position:relative}
+.jrow small{display:block;font:italic 13px "EB Garamond",Georgia,serif;color:var(--ink3);margin-top:1px}
+.jrow .fell{font-size:16.5px;line-height:1.15}
+.jrow:hover{background:rgba(184,145,58,.1)}
+.jrow.on{background:linear-gradient(90deg,rgba(184,145,58,.28),rgba(184,145,58,.06));border-color:var(--rule)}
+.jrow.on::before{content:"";position:absolute;left:-1px;top:6px;bottom:6px;width:3px;background:var(--gold2);box-shadow:0 0 8px var(--gold2)}
+.ji{width:28px;height:28px;background:center/contain no-repeat}
+.ji.quest{background-image:url(pins/quest.webp)}.ji.seal{background-image:url(pins/seal.webp)}.ji.stones{background-image:url(pins/stones.webp)}
+.ji.done{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='none' stroke='%23b8913a' stroke-width='1.6'/%3E%3Cpath d='M7 12.5l3.2 3.2L17 9' fill='none' stroke='%234f6b3a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center/22px no-repeat}
+.jnone{padding:20px;color:var(--ink3);font-style:italic}
+.jplate{overflow-y:auto;padding:6px 18px 10px 6px;position:relative}
+.jplate .jkick{margin:0;font:13px "IM Fell English SC",serif;letter-spacing:.14em;color:var(--rubric)}
+.jplate h2{margin:2px 0 6px;font-size:32px;font-weight:400;line-height:1.1}
+.jplate h2::after{content:"";display:block;width:240px;height:20px;margin-top:8px;background:var(--orn) left center/contain no-repeat}
+.jmeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 12px}
+.jgo{margin-left:auto;min-height:34px;padding:4px 12px;font-size:14px}
+.jbody{font-size:17px;line-height:1.6}
+.jempty{display:grid;place-items:center;height:100%;color:var(--ink3);font-size:20px}
+.jback{display:none}
+.jroutes{overflow-y:auto;max-width:640px;margin:0 auto;width:100%}
+@media(max-width:700px),(max-height:500px){
+ #journal .book{width:100vw;height:100dvh;border-radius:0;padding:max(14px,env(safe-area-inset-top)) 16px 16px}
+ .jhead h1{font-size:26px}.jtabs{margin:22px 0 8px}.jtabs button{padding:5px 10px;font-size:15px}
+ .jwrap{grid-template-columns:1fr}.jlist{border:0;padding:0}.jplate{display:none;padding:0 4px}
+ .book.reading .jlist{display:none}.book.reading .jplate{display:block}
+ .jback{display:inline-block;min-height:36px;padding:4px 10px;font-size:14px;margin-bottom:10px}
+ .jplate h2{font-size:26px}
+}

@@ -871,4 +871,111 @@ Promise.all([fetch('seed.json').then(r => r.json()), DM ? fetch('dm-sites.json')
   if (DM) setInterval(() => { drawWx() }, 60000);
   if (TV) setTimeout(() => { const p = partyPx(); map.flyTo(ll(p[0], p[1]), -0.75, { duration: 1.2 }) }, 800);
 }).catch(() => { $('#cs').textContent = 'Could not load the map data' });
+
+// ================= game feel (prototype) =================
+// clouds, fog and their shadows: a map pane between the map art and the pins, kept screen-sized,
+// textures panned at different speeds so the sky reads as height above the terrain
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const atmoPane = map.createPane('atmo'); atmoPane.style.zIndex = 450; atmoPane.style.pointerEvents = 'none';
+const ATMO = [['cshadow', 'cloudshadow.webp', 900, 1.0, 7, 2.6], ['fog', 'fog.webp', 1300, 0.9, 3, 1], ['cloud', 'clouds.webp', 1000, 1.28, 7, 2.6]]
+  .map(([c, src, base, par, vx, vy]) => { const el = document.createElement('div'); el.className = 'atmo ' + c; el.style.backgroundImage = `url(${src})`; atmoPane.appendChild(el); return { el, base, par, vx, vy } });
+const t0 = performance.now();
+function atmo() {
+  const sz = map.getSize(), tl = map.containerPointToLayerPoint([0, 0]), o = map.latLngToContainerPoint(ll(0, 0)), s = Math.pow(2, map.getZoom() * .55), t = RM ? 0 : (performance.now() - t0) / 1000;
+  for (const a of ATMO) {
+    const T = a.base * s;
+    a.el.style.transform = `translate3d(${tl.x}px,${tl.y}px,0)`; a.el.style.width = sz.x + 'px'; a.el.style.height = sz.y + 'px';
+    a.el.style.backgroundSize = `${T}px ${T}px`;
+    a.el.style.backgroundPosition = `${o.x * a.par + a.vx * t}px ${o.y * a.par + a.vy * t}px`;
+  }
+}
+map.on('move zoom viewreset resize', atmo); atmo();
+if (!RM) { let last = 0; const tick = now => { if (now - last > 40) { atmo(); last = now } requestAnimationFrame(tick) }; requestAnimationFrame(tick) }
+
+// vignette and the aurora band, fixed to the screen above the map, below the cards
+document.body.insertAdjacentHTML('beforeend', '<div id="vig" aria-hidden="true"></div><div id="aur" aria-hidden="true"></div><div id="sky" aria-hidden="true"></div>');
+
+// ---------- Auril on her roc, sweeping over the Dale at night ----------
+const ROC = `<svg viewBox="-420 -240 720 480" class="roc"> <defs> <radialGradient id="rwg" gradientUnits="userSpaceOnUse" cx="10" cy="0" r="230"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".35" stop-color="#e3e6ff" stop-opacity=".9"/><stop offset=".7" stop-color="#a9a2ee" stop-opacity=".78"/><stop offset="1" stop-color="#6fe9d2" stop-opacity=".7"/></radialGradient> <linearGradient id="rtr" gradientUnits="userSpaceOnUse" x1="-60" y1="0" x2="-420" y2="0"><stop offset="0" stop-color="#9ffbe4" stop-opacity=".85"/><stop offset=".5" stop-color="#5fd6c8" stop-opacity=".45"/><stop offset="1" stop-color="#7b6cff" stop-opacity="0"/></linearGradient> <radialGradient id="rlg"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#d8fff5"/><stop offset="1" stop-color="#5fe0c4" stop-opacity="0"/></radialGradient> <g id="rwing"> <path d="M38 -20C66 -98 44 -170 0 -222L-12 -208L-22 -222L-33 -204L-46 -214L-52 -194L-68 -198L-66 -175Q-76 -146 -70 -122Q-84 -112 -74 -93Q-88 -80 -76 -64Q-88 -50 -70 -38Q-60 -24 -34 -22Z"/> <path class="fx" d="M28 -40Q8 -110 -18 -200M12 -34Q-12 -100 -42 -182M-4 -30Q-30 -84 -58 -150M-20 -27Q-44 -60 -66 -96"/> </g> </defs> <g class="trail"><path d="M-60 -10C-140 -40 -200 30 -280 -10S-380 -50 -420 -20" stroke="url(#rtr)" stroke-width="26" fill="none" stroke-linecap="round"/><path d="M-60 10C-150 50 -230 -20 -300 20S-390 50 -420 30" stroke="url(#rtr)" stroke-width="18" fill="none" stroke-linecap="round" opacity=".7"/></g> <g class="bird" fill="url(#rwg)"> <g transform="translate(20 0) scale(1.05 1.3) translate(-20 0)"><g class="wings"><use href="#rwing"/><use href="#rwing" transform="scale(1,-1)"/></g></g> <path d="M-150 -46L-58 -17Q-20 -30 40 -24Q88 -26 108 -16L150 0L108 16Q88 26 40 24Q-20 30 -58 17L-150 46Q-170 0 -150 -46Z"/> <path class="fx" d="M-140 -30L-70 -10M-145 0L-70 0M-140 30L-70 10"/> </g> <g class="rider"><path d="M-36 -14L14 -7L14 7L-36 14Q-46 0 -36 -14Z" fill="#f2f7ff" opacity=".95"/><circle cx="18" cy="0" r="9" fill="#ffffff"/><path d="M20 -6L46 -24" stroke="#f2f7ff" stroke-width="4" stroke-linecap="round"/><circle cx="48" cy="-26" r="26" fill="url(#rlg)"/><path d="M48 -36V-16M38 -26H58M41 -33L55 -19M55 -33L41 -19" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g> </svg>`;
+function flyover() {
+  if (!document.body.classList.contains('isnight') || document.hidden) return;
+  const sky = $('#sky'), W_ = innerWidth, H_ = innerHeight, w = Math.max(260, Math.min(520, W_ * .36)), dir = Math.random() < .5 ? 1 : -1;
+  sky.innerHTML = `<div class="rshadow">${ROC}</div><div class="rbird">${ROC}</div>`;
+  const y0 = H_ * (.18 + Math.random() * .25), y1 = H_ * (.12 + Math.random() * .4), cy = Math.min(y0, y1) - H_ * .12;
+  const P = u => { const x = dir > 0 ? -w + (W_ + 2 * w) * u : W_ + w - (W_ + 2 * w) * u, y = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * cy + u * u * y1; return [x, y] };
+  const frames = (dx, dy, sc) => Array.from({ length: 31 }, (_, i) => { const u = i / 30, [x, y] = P(u), [x2, y2] = P(Math.min(1, u + .02)), [xa, ya] = P(Math.max(0, u - .02)), ang = Math.atan2(y2 - ya, x2 - xa) * 180 / Math.PI, k = sc * (.85 + .3 * Math.sin(Math.PI * u));
+    return { transform: `translate(${x + dx - w * .583}px,${y + dy - w * .333}px) rotate(${ang}deg) scale(${k})` } });
+  const dur = 11000, ease = 'cubic-bezier(.35,.05,.6,.95)';
+  sky.querySelector('.rbird').style.width = sky.querySelector('.rshadow').style.width = w + 'px';
+  sky.querySelector('.rbird').animate(frames(0, 0, 1), { duration: dur, easing: ease, fill: 'forwards' });
+  sky.querySelector('.rshadow').animate(frames(w * .22, w * .5, .8), { duration: dur, easing: ease, fill: 'forwards' });
+  const aur = $('#aur'); aur.animate([{ opacity: aur.dataset.base || 0 }, { opacity: 1, offset: .4 }, { opacity: 1, offset: .65 }, { opacity: aur.dataset.base || 0 }], { duration: dur + 2500, easing: 'ease-in-out' });
+  setTimeout(() => { sky.innerHTML = '' }, dur + 200);
+}
+const nightSky = () => { const n = document.body.classList.contains('isnight'); $('#aur').dataset.base = n && S.aurora ? .35 : 0; $('#aur').style.opacity = $('#aur').dataset.base };
+new MutationObserver(nightSky).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+let flyT = null; const sched = (ms) => { clearTimeout(flyT); flyT = setTimeout(() => { flyover(); sched(60000 + Math.random() * 60000) }, ms) };
+if (!RM) sched(5000);
+window.iwdFly = flyover;
+
+// ---------- panels unroll like a scroll ----------
+document.body.insertAdjacentHTML('beforeend', '<div id="rods" aria-hidden="true"><i class="rod top"></i><i class="rod bot"></i></div>');
+const rods = $('#rods');
+new MutationObserver(() => { const o = drawer.classList.contains('open'); rods.classList.toggle('open', o); if (o) { rods.style.width = drawer.offsetWidth + 'px' } }).observe(drawer, { attributes: true, attributeFilter: ['class'] });
+addEventListener('resize', () => { rods.style.width = drawer.offsetWidth + 'px' });
+
+// ---------- the journal (Baldur's Gate 3 style) ----------
+document.body.insertAdjacentHTML('beforeend', '<div id="journal" aria-hidden="true"><div class="book card" role="dialog" aria-label="Journal"></div></div>');
+const JR = $('#journal'), BK = JR.querySelector('.book');
+let jTab = 'active', jSel = null;
+const qPlace = q => q.at && LOC[q.at] ? LOC[q.at].name : 'Across the Dale';
+function jGroups() {
+  const all = quests(), open = all.filter(q => q.open), isAct = q => q.tags.some(t => t.includes('Active'));
+  const act = open.filter(isAct), ven = open.filter(q => !isAct(q) && q.tags.includes('Venture')), rum = open.filter(q => !act.includes(q) && !ven.includes(q));
+  return { active: [['', [{ stones: true, title: 'Twenty Stones of Thruun', i: 's' }, ...act]], ['Ventures', ven]], rumors: [['Leads', rum.filter(q => q.tags.some(t => t.includes('Lead')))], ['Mysteries', rum.filter(q => !q.tags.some(t => t.includes('Lead')))]], finished: [['', all.filter(q => !q.open)]] };
+}
+const jIcon = (tab, q) => q.stones ? 'stones' : tab === 'rumors' ? 'seal' : tab === 'finished' ? 'done' : 'quest';
+function jPlate(q) {
+  if (!q) return '<div class="jempty fell">Choose an entry</div>';
+  if (q.stones) return `<p class="jkick">The Dale</p><h2 class="fell">Twenty Stones of Thruun</h2><div class="jbody">${stonesHTML()}</div>`;
+  const tags = q.tags.filter(t => !/Active|Closed|Lead|Mystery/.test(t));
+  return `<p class="jkick">${esc(qPlace(q))}</p><h2 class="fell">${esc(short(q.title))}</h2>
+   <div class="jmeta">${tags.map(t => `<span class="chip">${esc(t)}</span>`).join(' ')}${q.at && LOC[q.at] ? `<button class="jgo" data-at="${esc(q.at)}">Show on map</button>` : ''}</div>
+   <div class="jbody entry dc">${mdb(q.md)}</div>
+   ${DM ? `<div class="dmnote"><div class="r2"><label class="chk"><input type="checkbox" id="qOpen" ${q.open ? 'checked' : ''}> Open</label><select id="qAt">${locOpts(q.at)}</select></div><div class="btns"><button id="qSave">Save</button></div></div>` : ''}`;
+}
+function drawJournal() {
+  const G = jGroups(), tabs = [['active', 'Active'], ['rumors', 'Rumours'], ['finished', 'Finished']].concat(DM ? [['routes', 'Trade routes']] : []);
+  const list = G[jTab] || [], flat = list.flatMap(g => g[1]);
+  if (jTab !== 'routes' && (jSel === null || !flat.some(q => q.i === jSel))) jSel = flat.length ? flat[0].i : null;
+  const sel = flat.find(q => q.i === jSel);
+  BK.innerHTML = `<header class="jhead"><h1 class="fell">Journal</h1><button class="x" aria-label="Close journal">✕</button></header>
+   <nav class="jtabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" data-t="${k}" aria-selected="${k === jTab}">${n}${G[k] ? `<b>${G[k].reduce((t, g) => t + g[1].length, 0)}</b>` : ''}</button>`).join('')}</nav>
+   ${jTab === 'routes' ? `<div class="jroutes">${routesHTML()}</div>` : `<div class="jwrap"><ul class="jlist">${list.filter(g => g[1].length).map(([h, qs]) => (h ? `<li class="jh fell">${h}</li>` : '') + qs.map(q => `<li><button class="jrow${q.i === jSel ? ' on' : ''}" data-q="${q.i}"><i class="ji ${jIcon(jTab, q)}"></i><span><span class="fell">${esc(short(q.title))}</span><small>${q.stones ? esc(S.stones.status) : esc(qPlace(q))}</small></span></button></li>`).join('')).join('') || '<li class="jnone">Nothing here yet</li>'}</ul>
+   <article class="jplate"><button class="jback">← ${tabs.find(t => t[0] === jTab)[1]}</button>${jPlate(sel)}</article></div>`}`;
+  BK.querySelector('.x').onclick = closeJournal;
+  BK.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { jTab = b.dataset.t; jSel = null; BK.classList.remove('reading'); drawJournal() });
+  BK.querySelectorAll('.jrow').forEach(b => b.onclick = () => { jSel = b.dataset.q === 's' ? 's' : +b.dataset.q; drawJournal(); BK.classList.add('reading'); BK.querySelector('.jplate').scrollTop = 0 });
+  const back = BK.querySelector('.jback'); if (back) back.onclick = () => BK.classList.remove('reading');
+  const go = BK.querySelector('.jgo'); if (go) go.onclick = () => { const l = LOC[go.dataset.at]; closeJournal(); setTimeout(() => openLoc(l.id), 350); };
+  if (sel && sel.stones) bindStones(drawJournal);
+  if (DM && sel && !sel.stones) $('#qSave').onclick = () => { S.quests[sel.i] = { open: $('#qOpen').checked, at: $('#qAt').value || null }; changed(); drawJournal() };
+  if (jTab === 'routes') bindRoutes();
+}
+function routesHTML() { return `${S.routes.map((r, i) => `<div class="r2" style="margin:6px 0"><span>${esc(r.name)}</span><select data-rt="${i}">${['active', 'proposed', 'disrupted', 'hidden', 'remove'].map(s => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>`).join('')}
+  <div class="r2"><select id="rtA">${locOpts()}</select><select id="rtB">${locOpts()}</select></div><div class="f"><input id="rtN" placeholder="Route name"></div><div class="f"><input id="rtT" placeholder="What players read"></div><div class="btns"><button id="rtAdd">Add route</button></div>` }
+function bindRoutes() {
+  BK.querySelectorAll('[data-rt]').forEach(s => s.onchange = () => { const i = +s.dataset.rt; if (s.value === 'remove') S.routes.splice(i, 1); else S.routes[i].status = s.value; changed(); drawJournal() });
+  $('#rtAdd').onclick = () => { const a = $('#rtA').value, b = $('#rtB').value; if (a && b && a !== b) { S.routes.push({ a, b, name: $('#rtN').value || `${LOC[a].name} ⇄ ${LOC[b].name}`, text: $('#rtT').value, status: 'active' }); changed(); drawJournal() } };
+}
+function openJournal(i) {
+  if (i !== undefined && i !== null) { const q = quests().find(x => x.i === i); jTab = !q.open ? 'finished' : q.tags.some(t => t.includes('Active')) || q.tags.includes('Venture') ? 'active' : 'rumors'; jSel = i }
+  close(); drawJournal(); JR.classList.add('open'); JR.setAttribute('aria-hidden', 'false'); if (i != null) BK.classList.add('reading');
+}
+function closeJournal() { JR.classList.remove('open'); JR.setAttribute('aria-hidden', 'true'); BK.classList.remove('reading') }
+JR.addEventListener('click', e => { if (e.target === JR) closeJournal() });
+addEventListener('keydown', e => { if (e.key === 'Escape' && JR.classList.contains('open')) closeJournal() });
+$('#bEv').onclick = () => openJournal();
+openQuest = i => openJournal(i);
+
 }
