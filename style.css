@@ -525,3 +525,15 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 #drawer::-webkit-scrollbar-thumb,.jlist::-webkit-scrollbar-thumb,.jplate::-webkit-scrollbar-thumb,.jroutes::-webkit-scrollbar-thumb,#trip::-webkit-scrollbar-thumb{background:linear-gradient(90deg,#8a6420,#e0bf68 45%,#a07c2c);border:1px solid #5d4114;border-radius:5px;min-height:40px}
 #drawer::-webkit-scrollbar-thumb:hover,.jlist::-webkit-scrollbar-thumb:hover,.jplate::-webkit-scrollbar-thumb:hover{background:linear-gradient(90deg,#9b1b12,#d2453a 45%,#8c1d12)}
 #drawer::-webkit-scrollbar-corner{background:transparent}
+
+/* rollers leave the screen once the panel is open, and return to roll it up on close */
+#rods .rod{transition:transform .35s cubic-bezier(.5,0,.3,1)}
+#rods .rod.bot{transition:top .75s cubic-bezier(.6,.02,.25,1) .35s,transform .35s cubic-bezier(.5,0,.3,1)}
+#rods.open .rod.bot{transition:top .75s cubic-bezier(.6,.02,.25,1),transform .35s cubic-bezier(.5,0,.3,1)}
+#rods.away .rod.top{transform:translateY(-44px)}
+#rods.away .rod.bot{transform:translateY(44px)}
+#rods{transition:visibility 0s 1.1s}#rods.open{transition:visibility 0s}
+#drawer{transition:clip-path .75s cubic-bezier(.6,.02,.25,1) .35s,visibility 0s 1.1s}
+#drawer.open{transition:clip-path .75s cubic-bezier(.6,.02,.25,1),visibility 0s}
+#drawer::-webkit-scrollbar-track{margin:8px 0}
+@media(prefers-reduced-motion:reduce){#rods .rod,#rods .rod.bot,#drawer{transition:none!important}}

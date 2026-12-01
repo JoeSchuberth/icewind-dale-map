@@ -930,7 +930,11 @@ window.iwdFly = flyover;
 // ---------- panels unroll like a scroll ----------
 document.body.insertAdjacentHTML('beforeend', '<div id="rods" aria-hidden="true"><i class="rod top"></i><i class="rod bot"></i></div>');
 const rods = $('#rods');
-new MutationObserver(() => { const o = drawer.classList.contains('open'); rods.classList.toggle('open', o); if (o) { rods.style.width = drawer.offsetWidth + 'px' } }).observe(drawer, { attributes: true, attributeFilter: ['class'] });
+// once the paper has unrolled the rollers slide off the screen; on close they come back and roll it up
+let rodT = null, rodOpen = false;
+new MutationObserver(() => { const o = drawer.classList.contains('open'); if (o === rodOpen) return; rodOpen = o; clearTimeout(rodT);
+  rods.classList.toggle('open', o);
+  if (o) { rods.style.width = drawer.offsetWidth + 'px'; rodT = setTimeout(() => rods.classList.add('away'), RM ? 0 : 820) } else rods.classList.remove('away') }).observe(drawer, { attributes: true, attributeFilter: ['class'] });
 addEventListener('resize', () => { rods.style.width = drawer.offsetWidth + 'px' });
 
 // ---------- the journal (Baldur's Gate 3 style) ----------
