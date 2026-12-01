@@ -897,12 +897,12 @@ document.body.insertAdjacentHTML('beforeend', '<div id="vig" aria-hidden="true">
 
 // ---------- Auril on her roc, sweeping over the Dale at night ----------
 
-let flyN = 0;
+let flyN = 0, aurLit = false;
 function flyover() {
   if (!document.body.classList.contains('isnight') || document.hidden) return;
-  const sky = $('#sky'), W_ = innerWidth, H_ = innerHeight, w = Math.max(220, Math.min(440, W_ * .3)), dir = Math.random() < .5 ? 1 : -1;
+  const sky = $('#sky'), W_ = innerWidth, H_ = innerHeight, w = Math.max(220, Math.min(440, W_ * .3)), dir = 1; // always out of the northwest (the Sea of Moving Ice), heading southeast
   sky.innerHTML = `<div class="rshadow"><img src="roc.webp" alt=""></div><div class="rbird"><img src="roc.webp" alt=""></div>`;
-  const y0 = H_ * (.18 + Math.random() * .25), y1 = H_ * (.12 + Math.random() * .4), cy = Math.min(y0, y1) - H_ * .12;
+  const y0 = H_ * (.02 + Math.random() * .16), y1 = H_ * (.62 + Math.random() * .28), cy = (y0 + y1) / 2 - H_ * (.04 + Math.random() * .1);
   const P = u => { const x = dir > 0 ? -w + (W_ + 2 * w) * u : W_ + w - (W_ + 2 * w) * u, y = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * cy + u * u * y1; return [x, y] };
   // headings unwrapped so a right-to-left flight never jumps from +180° to -180° (which made her spin)
   const ang = []; for (let i = 0; i <= 30; i++) { const u = i / 30, [x2, y2] = P(Math.min(1, u + .02)), [xa, ya] = P(Math.max(0, u - .02)); let a = Math.atan2(y2 - ya, x2 - xa) * 180 / Math.PI; if (i) { while (a - ang[i - 1] > 180) a -= 360; while (a - ang[i - 1] < -180) a += 360 } ang.push(a) }
@@ -914,13 +914,17 @@ function flyover() {
   sky.querySelector('.rbird').style.width = sky.querySelector('.rshadow').style.width = w + 'px';
   sky.querySelector('.rbird').animate(frames(0, 0, 1), { duration: dur, easing: ease, fill: 'forwards' });
   sky.querySelector('.rshadow').animate(frames(w * .22, w * .5, .8), { duration: dur, easing: ease, fill: 'forwards' });
-  const aur = $('#aur'); aur.animate([{ opacity: aur.dataset.base || 0 }, { opacity: 1, offset: .4 }, { opacity: 1, offset: .65 }, { opacity: aur.dataset.base || 0 }], { duration: dur + 2500, easing: 'ease-in-out' });
+  const aur = $('#aur'), from = aur.dataset.base || 0; aurLit = true; nightSky(); aur.animate([{ opacity: from }, { opacity: 1, offset: .4 }, { opacity: 1, offset: .65 }, { opacity: aur.dataset.base }], { duration: dur + 2500, easing: 'ease-in-out' });
   const me = ++flyN; setTimeout(() => { if (flyN === me) sky.innerHTML = '' }, dur + 200);
 }
-const nightSky = () => { const n = document.body.classList.contains('isnight'); if (n && !window.__rocPre) { window.__rocPre = new Image(); window.__rocPre.src = 'roc.webp' } $('#aur').dataset.base = n && S.aurora ? .35 : 0; $('#aur').style.opacity = $('#aur').dataset.base };
-new MutationObserver(nightSky).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-let flyT = null; const sched = (ms) => { clearTimeout(flyT); flyT = setTimeout(() => { flyover(); sched(60000 + Math.random() * 60000) }, ms) };
-if (!RM) sched(5000);
+const nightSky = () => { const n = document.body.classList.contains('isnight'); if (n && !window.__rocPre) { window.__rocPre = new Image(); window.__rocPre.src = 'roc.webp' } $('#aur').dataset.base = n && (S.aurora || aurLit) ? .35 : 0; $('#aur').style.opacity = $('#aur').dataset.base };
+// Auril flies once each time night falls, and once if the map is opened during the night
+let flyT = null, wasNight = false, firstLook = true;
+const onSky = () => { const n = document.body.classList.contains('isnight');
+  if (n && !wasNight && !RM) { clearTimeout(flyT); flyT = setTimeout(flyover, firstLook ? 4000 : 1800) }
+  if (!n) { clearTimeout(flyT); aurLit = false }
+  wasNight = n; firstLook = false; nightSky() };
+new MutationObserver(onSky).observe(document.body, { attributes: true, attributeFilter: ['class'] }); onSky();
 window.iwdFly = flyover;
 
 // ---------- panels unroll like a scroll ----------
