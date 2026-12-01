@@ -549,3 +549,10 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 #dmbar button.on{background:linear-gradient(#f3d98a,#c9a14a);border-color:#6d5219;color:#2b1d12}
 
 #wx{isolation:isolate;overflow:hidden}
+/* weather effects stay legible: the scene is strongest on the right, faint behind the text column,
+   and every line of text carries a soft parchment halo */
+#snow{-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.32) 0,rgba(0,0,0,.32) 52%,#000 96%);mask-image:linear-gradient(90deg,rgba(0,0,0,.32) 0,rgba(0,0,0,.32) 52%,#000 96%)}
+#wx h3,#wx .muted,#wxl,#wx summary,#wx li{text-shadow:0 0 3px rgba(248,241,222,.95),0 0 8px rgba(248,241,222,.9),0 0 14px rgba(248,241,222,.7)}
+#wx .chip{background:rgba(250,244,228,.92)}
+#wx .muted,#wxl{color:#5b4532}
+#wx .muted:first-child{color:#5b4532}

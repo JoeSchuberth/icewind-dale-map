@@ -143,7 +143,7 @@ function drawWx() {
   const rnd = (a, b) => a + Math.random() * (b - a);
   // per type: flake count, fall speed, sideways drift, angle, particle style
   const FALL = { 5: [40, 1, .4, 0, 'flake'], 6: [150, 1, .4, 0, 'flake'], 7: [170, 3.4, 2.6, 1, 'streak'], 8: [130, 1.6, 1.2, .5, 'flake'], 11: [150, 2.6, .25, 0, 'hail'] };
-  const CLOUDY = { 2: [4, .22, '150,165,180', .12], 3: [7, .45, '110,118,128', .1], 4: [8, .6, '62,70,84', .16], 10: [8, .62, '58,64,80', .2] };
+  const CLOUDY = { 2: [4, .22, '150,165,180', .12], 3: [7, .34, '110,118,128', .06], 4: [8, .42, '62,70,84', .1], 10: [8, .44, '58,64,80', .12] };
   function build() {
     P = []; clouds = []; fog = []; const f = FALL[kind];
     if (f) for (let i = 0; i < f[0]; i++) P.push({ x: rnd(0, W), y: rnd(0, H), s: rnd(.5, 2), o: rnd(.5, 1) });
@@ -183,7 +183,7 @@ function drawWx() {
         flash *= flash > .6 ? .82 : .9; if (flash < .3 && Math.random() < .04) flash = .7 }
     }
     if (kind === 8 || kind === 9) {   // fog: white for a white-out, grey for extreme fog
-      const col = kind === 8 ? '250,252,255' : '128,134,140', base = kind === 8 ? .42 : .34;
+      const col = kind === 8 ? '250,252,255' : '128,134,140', base = kind === 8 ? .42 : .26;
       x.fillStyle = `rgba(${col},${base})`; x.fillRect(0, 0, W, H);
       for (const f of fog) { f.x += f.v; if (f.x - f.r > W) f.x = -f.r; if (f.x + f.r < 0) f.x = W + f.r; puff(f.x, f.y, f.r, .55, col, kind === 8 ? .55 : .5) }
     }
