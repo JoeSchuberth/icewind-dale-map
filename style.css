@@ -475,3 +475,30 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 .plist.compact .jrow{min-height:0;padding:5px 8px;grid-template-columns:22px minmax(0,1fr);gap:8px}
 .plist.compact .ji{width:20px;height:20px}
 .plist.compact .jrow .fell{font-size:15.5px}.plist.compact .jrow small{font-size:12.5px}
+
+/* ================= blackletter headers (Atlas look) ================= */
+@font-face{font-family:"Grenze Gotisch";src:url(fonts/grenze-gotisch-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+#drawer h2,.jplate h2,.jhead h1{font-family:"Grenze Gotisch","IM Fell English",serif;font-weight:600;letter-spacing:.005em;color:#1f2747;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+#drawer h2{font-size:42px;line-height:1}
+.jplate h2{font-size:38px}.jhead h1{font-size:44px;letter-spacing:.02em}
+#drawer h2::first-letter,.jplate h2::first-letter,.jhead h1::first-letter{font-size:1.16em;line-height:.9;color:#9b1b12;text-shadow:0 1px 0 rgba(255,255,255,.5),1px 2px 2px rgba(90,20,10,.25)}
+.townhead{align-items:flex-start}
+.townhead h2{margin-top:-2px}
+/* labels and tabs in engraved small caps */
+.facts dt{font:13px/1.5 "IM Fell English SC",serif;letter-spacing:.14em;text-transform:uppercase;color:var(--rubric)}
+.tabs button{font:15.5px "IM Fell English SC","IM Fell English",serif;letter-spacing:.08em;color:#3b2a1a;padding:7px 13px}
+.tabs button.on{color:var(--rubric);background:linear-gradient(#fffaf0,var(--parch));box-shadow:inset 0 2px 0 var(--gold)}
+.jtabs button{font-family:"IM Fell English SC","IM Fell English",serif;letter-spacing:.08em}
+#drawer h4{font-size:21px}
+/* the illuminated red X */
+#drawer .x,.jhead .x{background:none!important}
+#drawer .x::before,.jhead .x::before,#viewer .x::before{inset:5px;background:url(orn/x-illum.webp) center/contain no-repeat!important;filter:drop-shadow(0 1px 1px rgba(60,20,5,.35));transition:transform .2s,filter .2s}
+#viewer .x::before{filter:drop-shadow(0 0 4px rgba(0,0,0,.6))}
+#drawer .x:hover::before,.jhead .x:hover::before{transform:rotate(-10deg) scale(1.1);filter:drop-shadow(0 2px 3px rgba(60,20,5,.45)) brightness(1.08)}
+@media(max-width:600px),(max-height:500px){#drawer h2{font-size:34px}.jhead h1{font-size:34px}.jplate h2{font-size:30px}.tabs button{font-size:14px;padding:6px 10px}}
+#drawer h2{font-size:38px}
+.townhead h2{white-space:nowrap;font-size:clamp(28px,8.4cqw,38px)}
+#drawer{container-type:inline-size}
+.facts dt{letter-spacing:.1em}
+.tabs button{letter-spacing:.04em;padding:7px 11px;font-size:15px}
+@media(max-width:600px),(max-height:500px){.tabs button{font-size:14px;padding:6px 9px}}
