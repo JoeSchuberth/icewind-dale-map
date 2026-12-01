@@ -1,8 +1,6 @@
 {
 'use strict';
 const DM = window.MODE === 'dm';
-const BIN = { dm: '6b0988b21b390e1b559b8a7f', pub: '6b0988e01b390e1b559b8b04' };
-const API = 'https://api.jsonbin.io/v3/b/';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
@@ -781,7 +779,7 @@ function openLog() {
 }
 function openSettings() {
   const t = S.travel;
-  openText('Settings', '', `<div class="entry"><h4>JSONBin master key</h4><p class="muted">Stored only in this browser. Same key as the Reckoning Tome.</p><div class="f"><input id="sKey" type="password" placeholder="${key() ? 'Key saved — paste to replace' : 'Paste your X-Master-Key'}" autocomplete="off"></div><div class="btns"><button id="sKeySave">Save key and sync</button><button id="sKeyDel">Forget key</button></div></div>
+  openText('Settings', '', `<div class="entry"><h4>Sync</h4><p class="muted">${!fbInit() ? 'Firebase is not set up yet, so changes stay in this browser.' : fbuser ? `Signed in as ${esc(fbuser.email || '')}. Your changes go to players as you make them.` : 'Sign in with your Google account to save to the live map.'}</p><div class="btns">${fbuser ? '<button id="fbOut">Sign out</button>' : '<button id="fbIn">Sign in with Google</button>'}</div></div>
    <div class="entry"><h4>Travel</h4>
     <div class="r2"><div class="f"><label>Travel hours per day</label><input id="sHpd" type="number" min="1" max="16" value="${t.hpd}"></div><div class="f"><label>Navigator's Survival bonus</label><input id="sNav" type="number" value="${t.nav}"></div></div>
     <label class="chk"><input type="checkbox" id="sGog" ${t.goggles ? 'checked' : ''}> Navigator has goggles</label>
@@ -793,10 +791,9 @@ function openSettings() {
    <div class="entry"><h4>Table screen</h4><p class="muted">For a TV or shared screen: icewind-dale-map.netlify.app/?tv=1 shows the map, clock and weather with no buttons.</p></div>
    <div class="entry"><h4>Terrain</h4><p class="muted">${Object.keys(S.terrain || {}).length} hexes repainted.</p><div class="btns"><button id="sTerr">Undo all terrain repaints</button></div></div>
    <div class="entry"><h4>Party</h4><div class="btns"><button id="sParty">Move the party marker</button></div></div>
-   <div class="entry"><h4>Backup</h4><p class="muted">Copy this before big changes. Send it to Claude to bake new sessions into the site.</p><div class="btns"><button id="sCopy">Copy state</button></div><p class="muted">Saved data: ${(JSON.stringify(S).length / 1024).toFixed(1)} KB of the 100 KB JSONBin free limit.</p></div>
+   <div class="entry"><h4>Backup</h4><p class="muted">Copy this before big changes. Send it to Claude to bake new sessions into the site.</p><div class="btns"><button id="sCopy">Copy state</button></div><p class="muted">Saved data: ${(JSON.stringify(S).length / 1024).toFixed(1)} KB.</p></div>
    <div class="entry"><h4>Reset</h4><div class="btns"><button id="sReset">Reset everything to the starting state</button></div></div>`);
-  $('#sKeySave').onclick = () => { const v = $('#sKey').value.trim(); if (v) { try { localStorage.setItem('iwdmap.key', v) } catch (e) { } sync(true) } };
-  $('#sKeyDel').onclick = () => { try { localStorage.removeItem('iwdmap.key') } catch (e) { } setSync('No key — changes stay in this browser'); openSettings() };
+  const fi = $('#fbIn'), fo = $('#fbOut'); if (fi) fi.onclick = () => { fbSignIn(); close() }; if (fo) fo.onclick = () => { fbSignOut(); openSettings() };
   $('#sTravel').onclick = () => { const t = S.travel; t.hpd = Math.max(1, +$('#sHpd').value); t.nav = +$('#sNav').value; t.goggles = $('#sGog').checked; t.usePace = $('#sPace').checked; t.dogRests = $('#sDog').checked; t.roadCal = +$('#sCal').value || 1;
     drawer.querySelectorAll('[data-pm]').forEach(i => t.pace[+i.dataset.pm] = +i.value); changed(); toast('Travel settings saved') };
   $('#sTerr').onclick = () => { S.terrain = {}; changed(); openSettings() };
@@ -813,7 +810,6 @@ if (DM) {
 }
 
 // ---------------- sync ----------------
-const key = () => { try { return localStorage.getItem('iwdmap.key') } catch (e) { return null } };
 const setSync = t => { const el = $('#sync'); if (el) el.textContent = t };
 function derivePublic(s) {
   const w = s.weather, pub = {
@@ -831,33 +827,50 @@ function derivePublic(s) {
   return pub;
 }
 let saveT = null, dirty = false, lastPub = '';
-async function put(bin, body, withKey) { const r = await fetch(API + bin, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...(withKey ? { 'X-Master-Key': key() } : {}) }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(r.status); }
-async function get(bin, withKey) { const r = await fetch(API + bin + '/latest', { headers: { 'X-Bin-Meta': 'false', ...(withKey ? { 'X-Master-Key': key() } : {}) }, cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json() }
 function changed() {
   try { localStorage.setItem(DM ? 'iwdmap.dm' : 'iwdmap.pub', JSON.stringify(S)) } catch (e) { }
   render(); if (DM) { const hb = $('#bHold'); hb.textContent = S.hold ? 'HOLD — players see old map' : 'Live'; hb.classList.toggle('hold', S.hold) }
   if (!DM) return; dirty = true; clearTimeout(saveT); saveT = setTimeout(push, 800);
 }
+// ---------------- sync (Firebase Realtime Database) ----------------
+// The DM's full state lives at dm/, the players' copy at pub/. Each is stored as one JSON string, so
+// Firebase never reshapes it (it drops empty lists and refuses some characters in keys).
+// Anything but the live site (local tests, deploy previews) uses test/ so it can't touch the real map.
+const LIVE_HOST = 'icewind-dale-map.netlify.app', ROOT = location.hostname === LIVE_HOST ? '' : 'test/';
+const TAB = Math.random().toString(36).slice(2);
+let fbdb = null, fbuser = null, dmRef = null;
+function fbInit() {
+  if (fbdb) return true; if (!window.FBCONFIG || !window.firebase) return false;
+  try { if (!firebase.apps.length) firebase.initializeApp(window.FBCONFIG); fbdb = firebase.database(); return true } catch (e) { return false }
+}
+const fbVal = json => ({ json, at: firebase.database.ServerValue.TIMESTAMP, by: TAB });
+const hhmm = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 async function push() {
-  if (!key()) { setSync('No key — saved in this browser only'); dirty = false; return }
-  try { setSync('Saving…'); await put(BIN.dm, S, true);
-    if (!S.hold) { const p = JSON.stringify(derivePublic(S)); if (p !== lastPub) { await put(BIN.pub, JSON.parse(p), true); lastPub = p } }
-    dirty = false; setSync(S.hold ? 'Saved · players on hold' : 'Saved · players updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
-  } catch (e) { setSync('Save failed (' + e.message + ') — retrying'); clearTimeout(saveT); saveT = setTimeout(push, 8000) }
+  if (!fbdb || !fbuser) { setSync(fbdb ? 'Signed out — saved in this browser only' : 'Sync not set up — saved in this browser only'); dirty = false; return }
+  try { setSync('Saving…'); await fbdb.ref(ROOT + 'dm').set(fbVal(JSON.stringify(S)));
+    if (!S.hold) { const p = JSON.stringify(derivePublic(S)); if (p !== lastPub) { await fbdb.ref(ROOT + 'pub').set(fbVal(p)); lastPub = p } }
+    dirty = false; setSync(S.hold ? 'Saved · players on hold' : 'Saved · players updated ' + hhmm());
+  } catch (e) { const c = e.code || e.message || ''; setSync(/PERMISSION/i.test(c) ? 'Save refused — this Google account can\'t edit the map' : 'Save failed — retrying'); clearTimeout(saveT); if (!/PERMISSION/i.test(c)) saveT = setTimeout(push, 8000) }
 }
+function fbStart() {
+  if (!fbInit()) { setSync(DM ? 'Sync not set up — saved in this browser only' : ''); return }
+  if (!DM) { fbdb.ref(ROOT + 'pub').on('value', snap => { const v = snap.val(); if (!v || !v.json) return; let rec; try { rec = JSON.parse(v.json) } catch (e) { return }
+      if (adopt(rec)) { try { localStorage.setItem('iwdmap.pub', v.json) } catch (e) { } render() } }); return }
+  firebase.auth().onAuthStateChanged(u => {
+    fbuser = u; if (dmRef) { dmRef.off(); dmRef = null }
+    if (!u) { setSync('Signed out — open Settings to sign in'); return }
+    setSync('Connecting…'); dmRef = fbdb.ref(ROOT + 'dm');
+    dmRef.on('value', snap => { const v = snap.val();
+      if (!v || !v.json) { setSync('First sign-in — uploading your map'); dirty = true; push(); return }   // empty database: this browser's copy becomes the master
+      if (v.by === TAB || dirty) return;
+      let rec; try { rec = JSON.parse(v.json) } catch (e) { return }
+      if (adopt(rec)) { try { localStorage.setItem('iwdmap.dm', v.json) } catch (e) { } lastPub = ''; render(); setSync('Synced ' + hhmm()) }
+    }, err => setSync(/PERMISSION/i.test(err.code || '') ? 'This Google account can\'t open the DM map' : 'Sync failed — ' + (err.code || err.message)));
+  });
+}
+function fbSignIn() { if (!fbInit()) return toast('Sync is not set up yet', 4000); firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e => toast(e.code === 'auth/unauthorized-domain' ? 'This site is not on Firebase\'s authorized domains list yet' : 'Sign-in did not finish (' + (e.code || e.message) + ')', 7000)) }
+function fbSignOut() { if (fbdb) firebase.auth().signOut() }
 function adopt(rec) { if (!rec || !rec.v) return false; S = Object.assign(clone(DEF), rec); S.terrain = rec.terrain || {}; S.travel = Object.assign(clone(DEF.travel), rec.travel || {}); S.weather = Object.assign(clone(DEF.weather), rec.weather || {}); if (DM) ensureFc(); return true }
-async function sync(first) {
-  if (DM) {
-    if (!key()) { setSync('No key — open Settings'); return }
-    if (dirty) return;
-    try { const rec = await get(BIN.dm, true); if (adopt(rec)) { render(); setSync('Synced ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) } else if (first) { setSync('New bin — saving the starting state'); dirty = true; push() }
-      if (first) fetch(API + BIN.pub + '/latest', { headers: { 'X-Bin-Meta': 'false' }, cache: 'no-store' }).then(r => { if (r.status === 401 || r.status === 403) toast('The player bin is private, so players can\'t read it. In JSONBin, open the Player View bin and turn Private off.', 12000) }).catch(() => { }) }
-    catch (e) { setSync('Sync failed (' + e.message + ')' + (e.message === '401' ? ' — check your key' : '')) }
-  } else {
-    try { const rec = await get(BIN.pub, false); if (adopt(rec)) { try { localStorage.setItem('iwdmap.pub', JSON.stringify(rec)) } catch (e) { } render() } } catch (e) { /* stay on cached or default */ }
-  }
-}
-
 // ---------------- TV mode ----------------
 const TV = new URLSearchParams(location.search).has('tv');
 if (TV) document.body.classList.add('tv');
@@ -869,9 +882,7 @@ Promise.all([fetch('seed.json').then(r => r.json()), DM ? fetch('dm-sites.json')
   try { const c = localStorage.getItem(DM ? 'iwdmap.dm' : 'iwdmap.pub'); if (c) adopt(JSON.parse(c)) } catch (e) { }
   if (!S.weather.fc.length && DM) { S.weather.fc = [rollEvent(8)]; S.weather.fc[0].id = 8; ensureFc() }
   render(); if (DM) { const hb = $('#bHold'); hb.textContent = S.hold ? 'HOLD — players see old map' : 'Live'; hb.classList.toggle('hold', S.hold) }
-  sync(true);
-  setInterval(() => { if (document.visibilityState === 'visible') sync(false) }, 30000);
-  addEventListener('focus', () => sync(false));
+  fbStart();
   if (DM) setInterval(() => { drawWx() }, 60000);
   if (TV) setTimeout(() => { const p = partyPx(); map.flyTo(ll(p[0], p[1]), -0.75, { duration: 1.2 }) }, 800);
 }).catch(() => { $('#cs').textContent = 'Could not load the map data' });
