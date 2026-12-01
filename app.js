@@ -54,7 +54,7 @@ const STONES_TXT = "Ten deaths within the ring lit the stones one by one. At Mid
 
 // ---------------- state ----------------
 const DEF = {
-  v: 1, clock: { day: 20, minute: 840 }, moonFull: 6, aurora: false,
+  v: 1, clock: { day: 20, minute: 840 }, moonFull: 6, aurora: false, partyNote: '',
   weather: { id: 5, left: 180, next: 8, fc: [], showFc: true },
   travel: { dogRests: false, hpd: 6, roadCal: 1, usePace: true, pace: PACE_DEF, nav: 5, goggles: true },
   party: null, loc: {}, pins: [], quests: {},
@@ -247,7 +247,7 @@ function render() {
     const ic = l.state === 'hidden' ? ICON.hidden : l.state === 'locked' ? ICON.locked(l.id) : l.state === 'heard' ? ICON.heard : l.kind === 'town' ? ICON.town(l.id) : ICON.site(l.id);
     pin(x, y, ic, l.kind === 'town' || l.state === 'heard' || l.state === 'hidden' ? (l.state === 'hidden' ? l.name : null) : (l.artLabel && !S.loc[l.id]?.name ? null : l.name), () => { if (routing) return pickRoute(x, y, l); openLoc(l.id) });
   }
-  const pp = partyPx(); pin(pp[0], pp[1], ICON.party, null, () => openText('The party', DM ? 'Use Settings → Move party, or commit a route, to move this marker.' : 'The party is here.'));
+  const pp = partyPx(); pin(pp[0], pp[1], ICON.party, null, () => openParty());
   for (const [id, h] of Object.entries(S.hag)) { if (!LOC[id]) continue; const [x, y] = LOC[id].px; pin(x + (id === 'targos' ? -30 : 0), y - 48, ICON.tavern, null, () => openVentures(id === 'targos' ? 1 : 0)); }
   const byLoc = {}; quests().filter(q => q.open).forEach(q => { if (q.at && LOC[q.at]) (byLoc[q.at] = byLoc[q.at] || []).push(q) });
   if (LOC['twenty-stones']) byLoc['twenty-stones'] = byLoc['twenty-stones'] || [];
@@ -329,7 +329,7 @@ function openText(title, txt, html = '') { drawer.innerHTML = `<button class="x"
 const qHTML = q => `<div class="entry"><h4>${esc(short(q.title))}</h4><div class="row">${q.tags.filter(t => !(q.open === false && t.includes('Active'))).map(t => `<span class="chip">${esc(t)}</span>`).join(' ')}${q.open === false ? ' <span class="chip">✅ Closed</span>' : ''}</div>${mdb(q.md)}</div>`;
 const POP = { 'bryn-shander': 1200, targos: 1000, easthaven: 750, termalaine: 600, 'caer-konig': 150, bremen: 150, 'good-mead': 100, lonelywood: 100, 'caer-dineval': 100, 'dougans-hole': 50 };
 function townHead(l) { const pop = l.pop || (POP[l.id] ? 'About ' + POP[l.id].toLocaleString() : '');
-  return `<div class="townhead">${HER[l.id] ? `<img src="crest-${l.id}.webp" alt="Crest of ${esc(l.name)}">` : ''}<div><div class="muted">Town</div><h2 class="fell">${esc(l.name)}</h2>
+  return `<div class="townhead">${HER[l.id] ? `<img src="crest-${l.id}.webp" alt="Crest of ${esc(l.name)}">` : ''}<div><div class="kick">Town</div><h2 class="fell">${esc(l.name)}</h2>
    <dl class="facts">${pop ? `<dt>Population</dt><dd>${esc(pop)}</dd>` : ''}<dt>Speaker</dt><dd>${(() => { const sp = l.speaker || 'Unknown to the party', m = sp.match(/^(.*?)\s*\(([^)]*)\)\s*$/); return m ? `${esc(m[1])}<span class="note">${esc(m[2])}</span>` : esc(sp) })()}</dd>${l.state === 'locked' ? '<dt>Status</dt><dd>Not yet visited</dd>' : ''}</dl></div></div>` }
 const pic = (src, alt, kind = '') => src ? `<img class="pic ${kind}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy">` : '';
 function openLoc(id) {
@@ -346,12 +346,12 @@ function openLoc(id) {
   const qs = quests().filter(q => q.at === id);
   const tabs = [['Overview', () => `${l.state !== 'visited' ? `<span class="chip">${esc(l.state)}</span>` : ''}${l.speaker && l.kind !== 'town' ? `<div class="entry"><h4>Speaker</h4><p>${esc(l.speaker)}</p></div>` : ''}<div class="entry dc">${mdb(l.summary || l.heard || '')}${pic(l.img, l.name, 'wide')}${(l.sessions || []).length ? `<div class="sess"><span class="muted">Seen in</span>${l.sessions.map(s => `<button class="chip sc" data-s="${s}" title="Read Session ${s}">S${s}</button>`).join('')}</div>` : ''}</div>`]];
   if (l.townMap) tabs.push(['Map', () => `<div class="entry"><a href="#" class="tm" aria-label="Open full-size map"><img src="${esc(l.townMap)}" alt="Map of ${esc(l.name)}" style="width:100%;border-radius:10px;display:block"></a><p class="muted" style="margin-top:6px">Tap the map to view it full screen.</p></div>`]);
-  if (l.places && l.places.length) tabs.push(['Places', () => l.places.map(p => `<div class="entry"><h4>${esc(p.name)}</h4>${p.wide ? '' : pic(p.img, p.name, 'side')}${mdb(p.md)}${p.wide ? pic(p.img, p.name, 'wide') : ''}</div>`).join('')]);
-  if (l.npcs && l.npcs.length) tabs.push(['People', () => l.npcs.map(p => `<div class="entry"><h4>${esc(p.header)}</h4>${p.wide ? '' : pic(p.img, p.header, 'side npc')}${mdb(p.md)}${p.wide ? pic(p.img, p.header, 'wide') : ''}</div>`).join('')]);
+  if (l.places && l.places.length) tabs.push(['Places', () => l.places.map(p => `<div class="entry"><h4>${esc(p.name)}</h4>${mdb(p.md)}${pic(p.img, p.name, 'wide')}</div>`).join('')]);
+  if (l.npcs && l.npcs.length) tabs.push(['People', () => l.npcs.map(p => `<div class="entry"><h4>${esc(p.header)}</h4>${mdb(p.md)}${pic(p.img, p.header, p.wide ? 'wide' : 'wide tall')}</div>`).join('')]);
   const hist = histFor(l); if (hist.length) tabs.push(['Our story', () => hist.slice().reverse().map((s, i) => `<div class="entry${i ? '' : ' dc'}" id="ss${s.session}"><h4>Session ${s.session}: ${esc(s.title)}</h4>${mdb(s.md)}</div>`).join('')]);
   if (qs.length) tabs.push(['Quests', () => qs.map(qHTML).join('')]);
   if (DM) tabs.push(dmTab);
-  drawer.innerHTML = `<button class="x" aria-label="Close">✕</button>${l.kind === 'town' ? townHead(l) : `<div class="muted">Location</div><h2 class="fell">${esc(l.name)}</h2>`}<div class="tabs">${tabs.map((t, i) => `<button data-i="${i}" class="${i ? '' : 'on'}">${t[0]}</button>`).join('')}</div><div id="tb"></div>`;
+  drawer.innerHTML = `<button class="x" aria-label="Close">✕</button>${l.kind === 'town' ? townHead(l) : `<div class="kick">Location</div><h2 class="fell">${esc(l.name)}</h2>`}<div class="tabs">${tabs.map((t, i) => `<button data-i="${i}" class="${i ? '' : 'on'}">${t[0]}</button>`).join('')}</div><div id="tb"></div>`;
   const tb = drawer.querySelector('#tb'), show = i => { tb.innerHTML = tabs[i][1](); drawer.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', +b.dataset.i === i));
     const tm = tb.querySelector('.tm'); if (tm) tm.onclick = e => { e.preventDefault(); openViewer(l.townMap, l.name) };
     tb.querySelectorAll('.sc').forEach(c => c.onclick = () => { const n = +c.dataset.s, k = tabs.findIndex(t => t[0] === 'Our story');
@@ -367,7 +367,7 @@ function openLoc(id) {
 function openViewer(src, name) { const v = $('#viewer'); v.innerHTML = `<button class="x" aria-label="Close map" style="position:fixed;top:12px;right:12px;z-index:3">✕</button><img src="${esc(src)}" alt="Map of ${esc(name)}" style="width:100%;max-width:1400px;display:block;margin:0 auto">`; v.style.display = 'block'; const im = v.querySelector('img'); im.style.cursor = 'zoom-in'; im.onclick = () => { const z = im.style.maxWidth === 'none'; im.style.maxWidth = z ? '1400px' : 'none'; im.style.width = z ? '100%' : 'auto'; im.style.cursor = z ? 'zoom-in' : 'zoom-out' }; v.querySelector('.x').onclick = () => { v.style.display = 'none' } }
 function hagHTML(id, keep = () => true, strip = '') { const h = S.hag[id], all = h.ms.map((m, i) => [m, i]).filter(([m]) => keep(m)), d = all.filter(([m]) => m[1]).length, p = all.length ? Math.round(d / all.length * 100) : 0;
   const nm = m => { const t = strip ? m[0].replace(strip, '') : m[0]; return esc(t.charAt(0).toUpperCase() + t.slice(1)) };
-  return `<div class="prog"><i style="width:${p}%"></i></div><div class="muted">${p}% · ${d} of ${all.length} milestones</div><ul class="ms">${all.map(([m, i]) => DM ? `<li><label class="chk"><input type="checkbox" data-ms="${i}" ${m[1] ? 'checked' : ''}> ${nm(m)}</label></li>` : `<li class="${m[1] ? 'done' : ''}">${m[1] ? '✔' : '○'} ${nm(m)}</li>`).join('')}</ul>${DM ? '<div class="f"><input id="msNew" placeholder="Add a milestone"></div><div class="btns"><button id="msAdd">Add milestone</button></div>' : ''}` }
+  return `<div class="prog" style="--n:${all.length}"><i style="width:${p}%"></i><b></b></div><div class="muted">${p}% · ${d} of ${all.length} milestones</div><ul class="ms">${all.map(([m, i]) => DM ? `<li><label class="chk"><input type="checkbox" data-ms="${i}" ${m[1] ? 'checked' : ''}> ${nm(m)}</label></li>` : `<li class="${m[1] ? 'done' : ''}">${m[1] ? '✔' : '○'} ${nm(m)}</li>`).join('')}</ul>${DM ? '<div class="f"><input id="msNew" placeholder="Add a milestone"></div><div class="btns"><button id="msAdd">Add milestone</button></div>' : ''}` }
 function openHag(id) { openText(S.hag[id].name, '', hagHTML(id));
   if (DM) { drawer.querySelectorAll('[data-ms]').forEach(c => c.onchange = () => { S.hag[id].ms[+c.dataset.ms][1] = c.checked ? 1 : 0; changed(); openHag(id) });
     $('#msAdd').onclick = () => { const v = $('#msNew').value.trim(); if (v) { S.hag[id].ms.push([v, 0]); changed(); openHag(id) } } } }
@@ -704,7 +704,7 @@ const RMAPS = [['region-ten-towns.webp', 'The Ten Towns of Icewind Dale'], ['reg
 function openMaps() { const d = openText('Region maps', '', RMAPS.map(([s, n], i) => `<div class="entry"><h4>${esc(n)}</h4><img data-i="${i}" src="${s}" alt="${esc(n)}" style="width:100%;border-radius:8px;cursor:zoom-in"></div>`).join('') + '<p class="muted">From #maps-and-settings. Tap a map to open it full size; tap it again to zoom.</p>');
   d.querySelectorAll('img[data-i]').forEach(im => im.onclick = () => { const [s, n] = RMAPS[+im.dataset.i]; openViewer(s, n) }) }
 $('#bMaps').onclick = openMaps;
-$('#bParty').onclick = () => { const p = partyPx(); map.flyTo(ll(p[0], p[1]), 0, { duration: .8 }) };
+$('#bParty').onclick = () => { const p = partyPx(); flyOver(p[0], p[1], openParty, true) };
 $('#bNight').onclick = () => { forceLight = forceLight === null ? 'twilight' : forceLight === 'twilight' ? 'night' : null; drawTime(); drawWx(); toast(forceLight ? `Previewing ${forceLight}` : 'Back to the real time of day', 2000) };
 
 // ---------------- terrain paint (DM) ----------------
@@ -813,7 +813,7 @@ const key = () => { try { return localStorage.getItem('iwdmap.key') } catch (e) 
 const setSync = t => { const el = $('#sync'); if (el) el.textContent = t };
 function derivePublic(s) {
   const w = s.weather, pub = {
-    v: s.v, clock: s.clock, moonFull: s.moonFull, aurora: s.aurora, travel: s.travel, party: s.party,
+    v: s.v, clock: s.clock, moonFull: s.moonFull, aurora: s.aurora, travel: s.travel, party: s.party, partyNote: s.partyNote || '',
     weather: { id: w.id, left: w.left, next: 0, showFc: w.showFc, fc: w.showFc ? w.fc.map(f => ({ id: f.id, min: f.min, next: 0 })) : [] },
     loc: {}, pins: [], quests: s.quests, stones: { status: s.stones.status, text: s.stones.text }, hag: s.hag,
     terrain: s.terrain || {},
@@ -966,7 +966,7 @@ function drawJournal() {
   BK.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { jTab = b.dataset.t; jSel = null; BK.classList.remove('reading'); drawJournal() });
   BK.querySelectorAll('.jrow').forEach(b => b.onclick = () => { jSel = b.dataset.q === 's' ? 's' : +b.dataset.q; drawJournal(); BK.classList.add('reading'); BK.querySelector('.jplate').scrollTop = 0 });
   const back = BK.querySelector('.jback'); if (back) back.onclick = () => BK.classList.remove('reading');
-  const go = BK.querySelector('.jgo'); if (go) go.onclick = () => { const l = LOC[go.dataset.at]; closeJournal(); setTimeout(() => openLoc(l.id), 350); };
+  const go = BK.querySelector('.jgo'); if (go) go.onclick = () => { const l = LOC[go.dataset.at]; closeJournal(); flyOver(l.px[0], l.px[1], () => openLoc(l.id)) };
   if (sel && sel.stones) bindStones(drawJournal);
   if (DM && sel && !sel.stones) $('#qSave').onclick = () => { S.quests[sel.i] = { open: $('#qOpen').checked, at: $('#qAt').value || null }; changed(); drawJournal() };
   if (jTab === 'routes') bindRoutes();
@@ -987,4 +987,35 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && JR.classList.contai
 $('#bEv').onclick = () => openJournal();
 openQuest = i => openJournal(i);
 
+
+// ---------- fly the view over a spot on the map, mark it, then open its panel ----------
+// desktop: the spot lands in the clear area beside the panel. phone: the panel would cover the map,
+// so the view settles on the spot first and the panel follows a moment later (or not at all for Show on map).
+function flyOver(x, y, then, alwaysOpen = false) {
+  close(); const sz = map.getSize(), wide = sz.x >= 700, z = Math.max(map.getZoom(), wide ? .75 : .5);
+  const c = map.unproject(map.project(ll(x, y), z).add([wide ? Math.min(440, sz.x) / 2 : 0, wide ? 0 : sz.y * .08]), z);
+  map.flyTo(c, z, { duration: 1.1, easeLinearity: .3 });
+  map.once('moveend', () => { ping(x, y); if (wide) then && then(); else if (alwaysOpen && then) setTimeout(then, 1400) });
+}
+function ping(x, y) { const m = L.marker(ll(x, y), { icon: L.divIcon({ className: 'pingIcon', html: '<i class="ping"></i><i class="ping b"></i>', iconSize: [0, 0] }), interactive: false, zIndexOffset: -50 }).addTo(map); setTimeout(() => map.removeLayer(m), 2600) }
+
+// ---------- the party: where they are, where things stand, what they're on ----------
+function nearestPlace(x, y) { let best = null, bd = 1e9; for (const l of Object.values(LOC)) { if (!l.px || l.state === 'hidden' || l.state === 'locked' && !DM) continue; const d = Math.hypot(l.px[0] - x, l.px[1] - y) * (l.kind === 'town' ? .7 : 1); if (d < bd) { bd = d; best = l } } return best }
+function lastSession() { const all = (D.sessions || []).concat(S.log || []); return all.reduce((a, b) => !a || b.session > a.session ? b : a, null) }
+function openParty() {
+  const p = partyPx(), near = nearestPlace(p[0], p[1]), ss = lastSession();
+  const act = quests().filter(q => q.open && q.tags.some(t => t.includes('Active')));
+  const paras = ss ? ss.md.split(/\n\s*\n/).filter(t => !/^\s*[-•]/.test(t) && !/^\s*\**Key Discoveries/i.test(t)) : [];
+  const d = openText('The Party', '', `<p class="kick sub">${near ? 'Near ' + esc(near.name) : 'Somewhere in the Dale'}</p>
+   ${DM ? `<div class="dmnote"><label class="muted" for="pNote">Where things stand (players read this)</label><textarea id="pNote" rows="3" placeholder="One or two lines: where the party is and what they're in the middle of.">${esc(S.partyNote || '')}</textarea><div class="btns"><button id="pSave">Save</button></div><p class="muted">Move the marker with Settings → Move party, or by committing a route.</p></div>` : ''}
+   ${S.partyNote ? `<div class="entry dc"><h4>Where things stand</h4>${mdb(S.partyNote)}</div>` : ''}
+   ${ss ? `<div class="entry${S.partyNote ? '' : ' dc'}"><h4>Last session · ${ss.session}: ${esc(ss.title)}</h4>${mdb(paras.slice(0, 2).join('\n\n'))}<div class="btns"><button id="pFull">Read the full recap</button></div></div>` : ''}
+   ${act.length ? `<div class="entry"><h4>On the trail of</h4><ul class="plist compact">${act.map(q => `<li><button class="jrow prow" data-q="${q.i}"><i class="ji quest"></i><span><span class="fell">${esc(short(q.title))}</span><small>${esc(qPlace(q))}</small></span></button></li>`).join('')}</ul></div>` : ''}`);
+  d.querySelectorAll('.prow').forEach(b => b.onclick = () => openJournal(+b.dataset.q));
+  const f = d.querySelector('#pFull'); if (f) f.onclick = () => openText(`Session ${ss.session}: ${ss.title}`, '', `<div class="entry dc">${mdb(ss.md)}</div>`);
+  if (DM) d.querySelector('#pSave').onclick = () => { S.partyNote = $('#pNote').value.trim(); changed(); openParty() };
+}
+
+// tap any picture in a panel to see it whole
+drawer.addEventListener('click', e => { const im = e.target.closest('img.pic'); if (im) openViewer(im.getAttribute('src'), im.alt) });
 }
