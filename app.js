@@ -206,7 +206,9 @@ const ICON = {
  sled: art('sled', 'small'),
 };
 const QICON = n => art('quest', '', n > 1 ? `<b class="n">${n}</b>` : '');
-const pin = (x, y, html, label, fn) => { const m = L.marker(ll(x, y), { icon: L.divIcon({ className: '', html, iconSize: [0, 0] }) }).addTo(pinLayer); if (fn) m.on('click', e => { L.DomEvent.stopPropagation(e); fn(e); if (!routing && !pickMode && !painting && drawer.classList.contains('open')) focusPx(x, y) });
+let arranging = false;
+const pin = (x, y, html, label, fn, onDrag) => { const drag = DM && arranging && !!onDrag; const m = L.marker(ll(x, y), { icon: L.divIcon({ className: drag ? 'arrange' : '', html, iconSize: [0, 0] }), draggable: drag, autoPan: true }).addTo(pinLayer);
+  if (drag) m.on('dragend', () => { const p = m.getLatLng(); onDrag(Math.round(p.lng), Math.round(H - p.lat)); changed(); render() }); if (fn) m.on('click', e => { L.DomEvent.stopPropagation(e); fn(e); if (!routing && !pickMode && !painting && drawer.classList.contains('open')) focusPx(x, y) });
   if (label) L.marker(ll(x, y), { icon: L.divIcon({ className: '', html: `<div class="lbl">${esc(label)}</div>`, iconSize: [0, 0] }), interactive: false }).addTo(pinLayer); return m };
 
 // ---------------- derived data ----------------
@@ -245,10 +247,11 @@ function render() {
   for (const l of locs) {
     const [x, y] = l.px;
     const ic = l.state === 'hidden' ? ICON.hidden : l.state === 'locked' ? ICON.locked(l.id) : l.state === 'heard' ? ICON.heard : l.kind === 'town' ? ICON.town(l.id) : ICON.site(l.id);
-    pin(x, y, ic, l.kind === 'town' || l.state === 'heard' || l.state === 'hidden' ? (l.state === 'hidden' ? l.name : null) : (l.artLabel && !S.loc[l.id]?.name ? null : l.name), () => { if (routing) return pickRoute(x, y, l); openLoc(l.id) });
+    pin(x, y, ic, l.kind === 'town' || l.state === 'heard' || l.state === 'hidden' ? (l.state === 'hidden' ? l.name : null) : (l.artLabel && !S.loc[l.id]?.name ? null : l.name), () => { if (routing) return pickRoute(x, y, l); openLoc(l.id) },
+      (nx, ny) => { if (l.custom) S.pins.find(p => p.id === l.id).px = [nx, ny]; else S.loc[l.id] = { ...(S.loc[l.id] || {}), px: [nx, ny] } });
   }
-  const pp = partyPx(); pin(pp[0], pp[1], ICON.party, null, () => openParty());
-  for (const [id, h] of Object.entries(S.hag)) { if (!LOC[id]) continue; const [x, y] = LOC[id].px; pin(x + (id === 'targos' ? -30 : 0), y - 48, ICON.tavern, null, () => openVentures(id === 'targos' ? 1 : 0)); }
+  const pp = partyPx(); pin(pp[0], pp[1], ICON.party, null, () => openParty(), (nx, ny) => { S.party = [nx, ny] });
+  for (const [id, h] of Object.entries(S.hag)) { if (!LOC[id]) continue; const [x, y] = h.px || [LOC[id].px[0] + (id === 'targos' ? -30 : 0), LOC[id].px[1] - 48]; pin(x, y, ICON.tavern, null, () => openVentures(id === 'targos' ? 1 : 0), (nx, ny) => { S.hag[id].px = [nx, ny] }); }
   const byLoc = {}; quests().filter(q => q.open).forEach(q => { if (q.at && LOC[q.at]) (byLoc[q.at] = byLoc[q.at] || []).push(q) });
   if (LOC['twenty-stones']) byLoc['twenty-stones'] = byLoc['twenty-stones'] || [];
   for (const [id, qs] of Object.entries(byLoc)) { const [x, y] = LOC[id].px, stones = id === 'twenty-stones';
@@ -260,7 +263,7 @@ function render() {
     if (selRoute === i) { const lls = pts.map(p => ll(p[0], p[1])), col = r.status === 'disrupted' ? '#9b1c12' : '#c58a1f';
       L.polyline(lls, { color: '#fbf7ec', weight: 12, opacity: .7, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(tradeLayer);
       L.polyline(lls, { color: col, weight: 5, opacity: .9, dashArray: r.status === 'proposed' ? '2 10' : null, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(tradeLayer) }
-    const mid = pts[Math.floor(pts.length / 2)]; pin(mid[0], mid[1], ICON.sled, null, open); });
+    const mid = r.px || pts[Math.floor(pts.length / 2)]; pin(mid[0], mid[1], ICON.sled, null, open, (nx, ny) => { r.px = [nx, ny] }); });
   drawTime(); drawWx();
 }
 
@@ -804,6 +807,7 @@ function openSettings() {
 if (DM) {
   $('#bTime').onclick = openTime; $('#bWx').onclick = openWeather; $('#bLog').onclick = openLog; $('#bSet').onclick = openSettings;
   $('#bAdd').onclick = () => { pickMode = { type: 'add' }; toast('Tap the map where the new pin goes', 6000) };
+  const bAr = $('#bArr'); if (bAr) bAr.onclick = () => { arranging = !arranging; bAr.classList.toggle('on', arranging); document.body.classList.toggle('arranging', arranging); close(); render(); toast(arranging ? 'Drag any pin to move it. Tap Arrange pins again to lock them.' : 'Pins locked', arranging ? 5000 : 2000) };
   $('#bPaint').onclick = () => { painting = !painting; $('#bPaint').classList.toggle('on', painting); map.getPane('markerPane').style.pointerEvents = painting ? 'none' : ''; tradeLayer.eachLayer(l => l.getElement && l.getElement() && (l.getElement().style.pointerEvents = painting ? 'none' : '')); if (painting) { if (routing) $('#bRoute').click(); drawPaint(); toast('Terrain mode: tap a hex to cycle road → tundra → mountain → water → off-map. Tap Terrain again to finish.', 7000) } else { hexLayer.clearLayers(); hideToast() } };
   $('#bHold').onclick = () => { S.hold = !S.hold; changed() };
 }
@@ -817,7 +821,7 @@ function derivePublic(s) {
     weather: { id: w.id, left: w.left, next: 0, showFc: w.showFc, fc: w.showFc ? w.fc.map(f => ({ id: f.id, min: f.min, next: 0 })) : [] },
     loc: {}, pins: [], quests: s.quests, stones: { status: s.stones.status, text: s.stones.text }, hag: s.hag,
     terrain: s.terrain || {},
-    routes: s.routes.filter(r => r.status !== 'hidden').map(r => ({ a: r.a, b: r.b, name: r.name, text: r.text, status: r.status })),
+    routes: s.routes.filter(r => r.status !== 'hidden').map(r => ({ a: r.a, b: r.b, name: r.name, text: r.text, status: r.status, px: r.px })),
     log: s.log.map(l => ({ session: l.session, title: l.title, md: l.md, locs: l.locs })), hold: false
   };
   for (const [id, o] of Object.entries(s.loc)) if (o.state !== 'hidden') pub.loc[id] = { state: o.state, name: o.name, speaker: o.speaker, pop: o.pop, heard: o.heard, px: o.px };
@@ -927,15 +931,7 @@ const onSky = () => { const n = document.body.classList.contains('isnight');
 new MutationObserver(onSky).observe(document.body, { attributes: true, attributeFilter: ['class'] }); onSky();
 window.iwdFly = flyover;
 
-// ---------- panels unroll like a scroll ----------
-document.body.insertAdjacentHTML('beforeend', '<div id="rods" aria-hidden="true"><i class="rod top"></i><i class="rod bot"></i></div>');
-const rods = $('#rods');
-// once the paper has unrolled the rollers slide off the screen; on close they come back and roll it up
-let rodT = null, rodOpen = false;
-new MutationObserver(() => { const o = drawer.classList.contains('open'); if (o === rodOpen) return; rodOpen = o; clearTimeout(rodT);
-  rods.classList.toggle('open', o);
-  if (o) { rods.style.width = drawer.offsetWidth + 'px'; rodT = setTimeout(() => rods.classList.add('away'), RM ? 0 : 820) } else rods.classList.remove('away') }).observe(drawer, { attributes: true, attributeFilter: ['class'] });
-addEventListener('resize', () => { rods.style.width = drawer.offsetWidth + 'px' });
+// ---------- panels unroll like a scroll (paper only, no rollers) ----------
 
 // ---------- the journal (Baldur's Gate 3 style) ----------
 document.body.insertAdjacentHTML('beforeend', '<div id="journal" aria-hidden="true"><div class="book card" role="dialog" aria-label="Journal"></div></div>');

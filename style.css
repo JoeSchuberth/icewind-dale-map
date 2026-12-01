@@ -537,3 +537,13 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 #drawer.open{transition:clip-path .75s cubic-bezier(.6,.02,.25,1),visibility 0s}
 #drawer::-webkit-scrollbar-track{margin:8px 0}
 @media(prefers-reduced-motion:reduce){#rods .rod,#rods .rod.bot,#drawer{transition:none!important}}
+
+/* no rollers: the paper alone unrolls */
+#drawer{transition:clip-path .7s cubic-bezier(.6,.02,.25,1),visibility 0s .7s}
+#drawer.open{transition:clip-path .7s cubic-bezier(.6,.02,.25,1),visibility 0s}
+#drawer{padding-top:24px}
+/* arrange mode: pins you can drag get a dashed gold ring */
+.arrange{cursor:grab}.arrange:active{cursor:grabbing}
+.arrange::after{content:"";position:absolute;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:2px dashed rgba(214,170,64,.95);box-shadow:0 0 8px rgba(255,210,110,.6);pointer-events:none;animation:arrSpin 8s linear infinite}
+@keyframes arrSpin{to{transform:rotate(360deg)}}
+#dmbar button.on{background:linear-gradient(#f3d98a,#c9a14a);border-color:#6d5219;color:#2b1d12}
