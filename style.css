@@ -584,3 +584,8 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 }
 /* sideways phone: route planner hangs from the top and stops above the toolbar */
 @media(max-height:500px) and (min-width:601px){#trip{top:max(8px,env(safe-area-inset-top));bottom:auto;max-height:calc(100dvh - 86px);overflow:auto}}
+/* lock panels to up-and-down scrolling: no sideways drift or bounce on phones */
+#drawer,#trip,.jlist,.jplate,.jroutes{overflow-x:hidden;overscroll-behavior:none}
+.tabs{overscroll-behavior-x:none}
+html,body{overscroll-behavior:none}
+@media(max-width:600px),(max-height:500px){#drawer .tabs{margin-right:-14px}}
