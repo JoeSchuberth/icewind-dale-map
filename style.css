@@ -589,3 +589,11 @@ body.isnight #vig{background:radial-gradient(ellipse 85% 80% at 50% 48%,transpar
 .tabs{overscroll-behavior-x:none}
 html,body{overscroll-behavior:none}
 @media(max-width:600px),(max-height:500px){#drawer .tabs{margin-right:-14px}}
+
+/* reputation (DM only) */
+.reprow{display:flex;align-items:center;gap:10px;margin-top:8px}.repn{width:84px;font:15px "IM Fell English SC",serif;color:var(--ink2)}.reprow b{width:28px;text-align:right;font-size:17px}
+.repbar{flex:1;height:10px;position:relative;border:1px solid var(--ink3);background:rgba(255,248,225,.4)}.repbar i{position:absolute;top:0;bottom:0;display:block}.repbar .mid{left:50%;width:1px;background:var(--ink2)}
+.repfx{margin-left:94px;font-size:14.5px;font-style:italic;color:var(--ink3)}
+.r3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.repv{margin-top:6px}
+details.entry summary{cursor:pointer;font:400 18px "IM Fell English",serif;color:var(--ink2)}
+.reptown{display:flex;align-items:center;gap:10px;width:100%;margin:6px 0;text-align:left}.reptown .rt{flex:1}.reptown .rs{display:flex;gap:8px;font-variant-numeric:tabular-nums}.reptown .rtot{width:34px;text-align:right;font-size:18px}

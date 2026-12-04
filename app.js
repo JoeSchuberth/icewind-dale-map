@@ -63,7 +63,8 @@ const DEF = {
   },
   terrain: {},
   routes: [{"a": "easthaven", "b": "caer-dineval", "name": "Easthaven ⇄ Caer-Dineval sled route", "status": "active", "text": "Opened through Scython's bargain (S16), with Sephek invested. Travis runs the dog teams from the Caer (S22)."}, {"a": "easthaven", "b": "bryn-shander", "name": "Easthaven ⇄ Bryn Shander (kennel hub)", "status": "proposed", "text": "Planned leg to the party's Cold Nose Kennels in Bryn Shander, the hub of the route."}, {"a": "bryn-shander", "b": "targos", "name": "Bryn Shander ⇄ Targos", "status": "proposed", "text": "Planned leg carrying Hag & Hound ale to On the Water."}, {"a": "bryn-shander", "b": "caer-dineval", "name": "Bryn Shander ⇄ Caer-Dineval", "status": "proposed", "text": "Planned leg that closes the loop back to the brewery."}],
-  log: [], hold: false
+  log: [], hold: false,
+  rep: {}   // DM only; never published (derivePublic) and never seeded here, because this repo is public
 };
 let S = clone(DEF);
 function ensureFc() {
@@ -409,7 +410,7 @@ function townHead(l) { const pop = l.pop || (POP[l.id] ? 'About ' + POP[l.id].to
   return `<div class="townhead">${HER[l.id] ? `<img src="crest-${l.id}.webp" alt="Crest of ${esc(l.name)}">` : ''}<div><div class="kick">Town</div><h2 class="fell">${esc(l.name)}</h2>
    <dl class="facts">${pop ? `<dt>Population</dt><dd>${esc(pop)}</dd>` : ''}<dt>Speaker</dt><dd>${(() => { const sp = l.speaker || 'Unknown to the party', m = sp.match(/^(.*?)\s*\(([^)]*)\)\s*$/); return m ? `${esc(m[1])}<span class="note">${esc(m[2])}</span>` : esc(sp) })()}</dd>${l.state === 'locked' ? '<dt>Status</dt><dd>Not yet visited</dd>' : ''}</dl></div></div>` }
 const pic = (src, alt, kind = '') => src ? `<img class="pic ${kind}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy">` : '';
-function openLoc(id) {
+function openLoc(id, want) {
   const l = LOC[id]; if (!l) return;
   const dmTab = ['DM', () => `<div class="dmnote"><div class="f"><label>State</label><select id="lState">${['visited', 'heard', 'locked', 'hidden'].map(s => `<option ${s === l.state ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
      <div class="f"><label>Name</label><input id="lName" value="${esc(l.name)}"></div>
@@ -427,19 +428,88 @@ function openLoc(id) {
   if (l.npcs && l.npcs.length) tabs.push(['People', () => l.npcs.map(p => `<div class="entry"><h4>${esc(p.header)}</h4>${mdb(p.md)}${pic(p.img, p.header, p.wide ? 'wide' : 'wide tall')}</div>`).join('')]);
   const hist = histFor(l); if (hist.length) tabs.push(['Our story', () => hist.slice().reverse().map((s, i) => `<div class="entry${i ? '' : ' dc'}" id="ss${s.session}"><h4>Session ${s.session}: ${esc(s.title)}</h4>${mdb(s.md)}</div>`).join('')]);
   if (qs.length) tabs.push(['Quests', () => qs.map(qHTML).join('')]);
+  if (DM && l.kind === 'town' && TOWNS.includes(id)) tabs.push(['Reputation', () => repHTML(id)]);
   if (DM) tabs.push(dmTab);
   drawer.innerHTML = `<button class="x" aria-label="Close">✕</button>${l.kind === 'town' ? townHead(l) : `<div class="kick">Location</div><h2 class="fell">${esc(l.name)}</h2>`}<div class="tabs">${tabs.map((t, i) => `<button data-i="${i}" class="${i ? '' : 'on'}">${t[0]}</button>`).join('')}</div><div id="tb"></div>`;
-  const tb = drawer.querySelector('#tb'), show = i => { tb.innerHTML = tabs[i][1](); drawer.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', +b.dataset.i === i));
+  const tb = drawer.querySelector('#tb'), show = i => { tb.innerHTML = tabs[i][1](); drawer.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', +b.dataset.i === i)); const ot = drawer.querySelector('.tabs .on'); if (ot) ot.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const tm = tb.querySelector('.tm'); if (tm) tm.onclick = e => { e.preventDefault(); openViewer(l.townMap, l.name) };
     tb.querySelectorAll('.sc').forEach(c => c.onclick = () => { const n = +c.dataset.s, k = tabs.findIndex(t => t[0] === 'Our story');
       if (k >= 0 && hist.some(h => h.session === n)) { show(k); const el = drawer.querySelector('#ss' + n); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
       else { const ss = (D.sessions || []).find(x => x.session === n) || S.log.find(x => x.session === n); if (ss) openText(`Session ${n}: ${ss.title}`, '', `<div class="entry dc">${mdb(ss.md)}</div>`) } });
     tb.querySelectorAll('img.pic').forEach(im => { im.onerror = () => im.remove(); im.onclick = () => openViewer(im.getAttribute('src'), im.alt) });
+    if (DM && tabs[i][0] === 'Reputation') bindRep(id, () => openLoc(id, 'Reputation'));
     if (DM && tabs[i][0] === 'DM') { $('#lSave').onclick = () => { const o = { state: $('#lState').value, name: $('#lName').value, speaker: $('#lSpk').value, ...($('#lPop') ? { pop: $('#lPop').value.trim() } : {}), heard: $('#lHeard').value, notes: $('#lNotes').value };
         if (l.custom) Object.assign(S.pins.find(p => p.id === id), o); else S.loc[id] = { ...(S.loc[id] || {}), ...o }; changed(); toast('Saved') };
       $('#lMove').onclick = () => { pickMode = { type: 'move', id }; close(); toast('Tap the map where this pin belongs', 6000) };
       const del = $('#lDel'); if (del) del.onclick = () => { if (del.dataset.c) { S.pins = S.pins.filter(p => p.id !== id); changed(); close() } else { del.dataset.c = 1; del.textContent = 'Tap again to remove' } }; } };
-  drawer.querySelectorAll('[data-i]').forEach(b => b.onclick = () => show(+b.dataset.i)); drawer.querySelector('.x').onclick = close; show(0); drawer.classList.add('open'), document.body.classList.add('drawer-open'); drawer.scrollTop = 0;
+  drawer.querySelectorAll('[data-i]').forEach(b => b.onclick = () => show(+b.dataset.i)); drawer.querySelector('.x').onclick = close; show(Math.max(0, tabs.findIndex(t => t[0] === want))); drawer.classList.add('open'), document.body.classList.add('drawer-open'); drawer.scrollTop = 0;
+}
+// ---------------- reputation (DM only) ----------------
+// Three dimensions, -5 to +5, per the campaign's Ten-Towns reputation system. The scores and notes live in S.rep,
+// which exists only in the DM's Firebase copy: derivePublic never copies it, and no scores are written in this file.
+const TOWNS = ['bryn-shander', 'caer-dineval', 'easthaven', 'targos', 'good-mead', 'dougans-hole', 'caer-konig', 'termalaine', 'bremen', 'lonelywood'];
+const TNAME = { 'bryn-shander': 'Bryn Shander', 'caer-dineval': 'Caer-Dineval', easthaven: 'Easthaven', targos: 'Targos', 'good-mead': 'Good Mead', 'dougans-hole': "Dougan's Hole", 'caer-konig': 'Caer-Konig', termalaine: 'Termalaine', bremen: 'Bremen', lonelywood: 'Lonelywood' };
+// Each town's rivals, as the module's town entries name them (one-way: Dougan's Hole names Good Mead, not the reverse)
+const RIVALS = { 'bryn-shander': [], bremen: ['lonelywood', 'targos', 'termalaine'], 'caer-dineval': ['caer-konig', 'easthaven'], 'caer-konig': ['caer-dineval', 'easthaven'], 'dougans-hole': ['good-mead'], easthaven: ['caer-dineval', 'caer-konig'], 'good-mead': ['caer-dineval', 'caer-konig'], lonelywood: ['bremen', 'targos', 'termalaine'], targos: ['bremen', 'lonelywood', 'termalaine'], termalaine: ['bremen', 'lonelywood', 'targos'] };
+// Town value profiles: what earns respect, trust and alignment there
+const VALUES = {
+  'bryn-shander': ['Commerce, diplomacy, order', 'Political savvy, wealth', 'Contract-keeping', 'Mercantile pragmatism'],
+  targos: ['Self-reliance, toughness', 'Physical prowess', 'Direct honesty', 'Hard work, independence'],
+  termalaine: ['Artistry, refinement', 'Craftsmanship, cleverness', 'Sophistication, discretion', 'Aesthetic values'],
+  lonelywood: ['Isolation, independence', 'Self-sufficiency', 'Keeping secrets', 'Non-interference'],
+  bremen: ['Community, equality', 'Cooperation, humility', 'Egalitarian treatment', 'Collective welfare'],
+  'caer-konig': ['Honor, tradition', 'Martial skill, bravery', 'Oath-keeping', 'Traditional codes'],
+  'caer-dineval': ['Ambition, progress', 'Innovation, risk-taking', 'Calculated reliability', 'Change-seeking'],
+  easthaven: ['Hospitality, faith', 'Generosity, protection', 'Open-heartedness', 'Compassionate values'],
+  'good-mead': ['Simplicity, fellowship', 'Authenticity, humor', 'Casual honesty', 'Simple pleasures'],
+  'dougans-hole': ['Survival, wariness', 'Resourcefulness', 'Proven loyalty (slow to build)', 'Pragmatic survival']
+};
+const TIERS = {
+  r: [[5, 'Legendary', 'Monuments, songs, free lodging'], [3, 'High honor', 'Best prices, priority aid, asked for help'], [1, 'Recognized', 'Favorable treatment, benefit of the doubt'], [0, 'Neutral', 'Treated as any outsider'], [-2, 'Dismissed', 'Higher prices, skepticism'], [-4, 'Mocked', 'Derision, unwelcome'], [-5, 'Despised', 'Expelled from town']],
+  t: [[5, 'Absolute confidence', 'Keys to the town, secrets shared'], [3, 'Deep trust', 'Sensitive information, restricted access'], [1, 'Reliable', 'Contracts offered, reasonable faith'], [0, 'Neutral', 'Ordinary wariness'], [-2, 'Suspicious', 'Watched, collateral required'], [-4, 'Distrusted', 'Refused sensitive work'], [-5, 'Treacherous', 'Assumed hostile, possible arrest']],
+  a: [[5, 'One of us', 'Full community privileges'], [3, 'Kindred spirit', 'Council invites, insider status'], [1, 'Compatible', 'Comfortable working relationship'], [0, 'Neutral', 'A recognized outsider'], [-2, 'Misaligned', 'Tolerated, not embraced'], [-4, 'Opposed', 'Seen as a threat to their way of life'], [-5, 'Enemy values', 'Seen as undermining the town']]
+};
+const DIMS = [['r', 'Respect'], ['t', 'Trust'], ['a', 'Alignment']];
+const clampRep = v => Math.max(-5, Math.min(5, Math.round(+v || 0)));
+const sgn = v => v > 0 ? '+' + v : String(v);
+const repOf = id => (S.rep || {})[id];
+const repTot = id => { const o = repOf(id); return o ? o.r + o.t + o.a : null };
+function tier(dim, v) { for (const [min, name, fx] of TIERS[dim]) if (v >= min) return [name, fx]; const l = TIERS[dim][TIERS[dim].length - 1]; return [l[1], l[2]] }
+function mixed(o) { const m = [];
+  if (o.r >= 3 && o.t <= 1) m.push('High respect, low trust: dangerous missions, with oversight');
+  if (o.t >= 3 && o.r <= 1) m.push('High trust, low respect: personal favors, not critical tasks');
+  if (o.a >= 3 && o.r <= 1) m.push('High alignment, low respect: moral support, little practical aid');
+  return m }
+const repInk = v => v > 0 ? '#3f6b2a' : v < 0 ? '#8c1d12' : '#6f5e4a';
+function repBar(v) { const w = Math.abs(v) * 10; return `<span class="repbar"><i class="mid"></i><i style="left:${v >= 0 ? 50 : 50 - w}%;width:${w}%;background:${repInk(v)}"></i></span>` }
+function repHTML(id) {
+  const o = repOf(id), V = VALUES[id], by = TOWNS.filter(k => RIVALS[k].includes(id));
+  const rv = k => `${esc(TNAME[k])}${repTot(k) !== null ? ` <span class="muted">(${sgn(repTot(k))})</span>` : ''}`;
+  const view = o ? `<div class="entry"><div class="kick">Total ${sgn(repTot(id))}</div>${DIMS.map(([d, n]) => { const v = o[d], [tn, fx] = tier(d, v);
+      return `<div class="reprow"><span class="repn">${n}</span>${repBar(v)}<b style="color:${repInk(v)}">${sgn(v)}</b></div><div class="repfx">${esc(tn)}: ${esc(fx)}</div>` }).join('')}
+     ${mixed(o).map(t => `<p style="margin-top:8px"><span class="chip">${esc(t)}</span></p>`).join('')}</div>
+    ${o.read ? `<div class="entry"><h4>When the party arrives</h4><p>${esc(o.read)}</p></div>` : ''}
+    ${o.moved ? `<div class="entry"><h4>What moved it</h4>${mdb(o.moved)}</div>` : ''}
+    ${o.risks ? `<div class="entry"><h4>Could swing it</h4>${mdb(o.risks)}</div>` : ''}`
+    : `<div class="entry"><p class="muted">No scores yet. Load them from Settings, or set them below.</p></div>`;
+  return view + `<div class="entry"><h4>Rivalries</h4><p>${RIVALS[id].length ? 'Resents ' + RIVALS[id].map(rv).join(', ') : 'Names no rivals'}.${by.length ? ' Resented by ' + by.map(rv).join(', ') + '.' : ''}</p>${o && o.friction ? `<p>${esc(o.friction)}</p>` : ''}</div>
+   <div class="entry"><h4>What ${esc(TNAME[id])} values</h4><p>${esc(V[0])}.</p><dl class="facts repv"><dt>Respects</dt><dd>${esc(V[1])}</dd><dt>Trusts</dt><dd>${esc(V[2])}</dd><dt>Aligns with</dt><dd>${esc(V[3])}</dd></dl></div>
+   <details class="entry"><summary>Edit scores and notes</summary><div class="dmnote">
+     <div class="r3">${DIMS.map(([d, n]) => `<div class="f"><label>${n}</label><input id="rp${d}" type="number" min="-5" max="5" step="1" value="${o ? o[d] : 0}"></div>`).join('')}</div>
+     <div class="f"><label>When the party arrives</label><textarea id="rpread" style="min-height:70px">${esc(o ? o.read : '')}</textarea></div>
+     <div class="f"><label>What moved it (one per line, start with -)</label><textarea id="rpmoved" style="min-height:70px">${esc(o ? o.moved : '')}</textarea></div>
+     <div class="f"><label>Rivalry note</label><textarea id="rpfriction" style="min-height:50px">${esc(o ? o.friction : '')}</textarea></div>
+     <div class="f"><label>Could swing it (one per line, start with -)</label><textarea id="rprisks" style="min-height:70px">${esc(o ? o.risks : '')}</textarea></div>
+     <div class="btns"><button id="rpSave">Save</button></div></div></details>`;
+}
+function bindRep(id, after) { const b = $('#rpSave'); if (!b) return;
+  b.onclick = () => { S.rep = S.rep || {}; S.rep[id] = { r: clampRep($('#rpr').value), t: clampRep($('#rpt').value), a: clampRep($('#rpa').value), read: $('#rpread').value, moved: $('#rpmoved').value, friction: $('#rpfriction').value, risks: $('#rprisks').value }; changed(); toast('Saved'); after() } }
+function openRep() {
+  const ks = TOWNS.slice().sort((a, b) => (repTot(b) ?? -99) - (repTot(a) ?? -99));
+  openText('Ten-Towns reputation', '', `<p class="muted">Only you see this. Tap a town for how to play its welcome.</p>${ks.map(k => { const o = repOf(k), st = (LOC[k] || {}).state;
+    return `<button class="reptown" data-k="${k}"><span class="rt">${esc(TNAME[k])}${st && st !== 'visited' ? ' <span class="muted">(not visited)</span>' : ''}</span>${o ? `<span class="rs">${DIMS.map(([d]) => `<b style="color:${repInk(o[d])}">${sgn(o[d])}</b>`).join(' ')}</span><span class="rtot" style="color:${repInk(repTot(k))}">${sgn(repTot(k))}</span>` : '<span class="muted">No scores</span>'}</button>` }).join('')}
+    <p class="muted" style="margin-top:10px">Respect · Trust · Alignment, each −5 to +5.</p>`);
+  drawer.querySelectorAll('.reptown').forEach(b => b.onclick = () => openLoc(b.dataset.k, 'Reputation'));
 }
 function openViewer(src, name) { const v = $('#viewer'); v.innerHTML = `<button class="x" aria-label="Close map" style="position:fixed;top:12px;right:12px;z-index:3">✕</button><img src="${esc(src)}" alt="Map of ${esc(name)}" style="width:100%;max-width:1400px;display:block;margin:0 auto">`; v.style.display = 'block'; const im = v.querySelector('img'); im.style.cursor = 'zoom-in'; im.onclick = () => { const z = im.style.maxWidth === 'none'; im.style.maxWidth = z ? '1400px' : 'none'; im.style.width = z ? '100%' : 'auto'; im.style.cursor = z ? 'zoom-in' : 'zoom-out' }; v.querySelector('.x').onclick = () => { v.style.display = 'none' } }
 function hagHTML(id, keep = () => true, strip = '') { const h = S.hag[id], all = h.ms.map((m, i) => [m, i]).filter(([m]) => keep(m)), d = all.filter(([m]) => m[1]).length, p = all.length ? Math.round(d / all.length * 100) : 0;
@@ -867,17 +937,27 @@ function openSettings() {
    <div class="entry"><h4>Table screen</h4><p class="muted">For a TV or shared screen: icewind-dale-map.netlify.app/?tv=1 shows the map, clock and weather with no buttons.</p></div>
    <div class="entry"><h4>Terrain</h4><p class="muted">${Object.keys(S.terrain || {}).length} hexes repainted.</p><div class="btns"><button id="sTerr">Undo all terrain repaints</button></div></div>
    <div class="entry"><h4>Party</h4><div class="btns"><button id="sParty">Move the party marker</button></div></div>
+   <div class="entry"><h4>Reputation</h4><p class="muted">Paste the reputation data Claude sends to load or replace the Ten-Towns scores. They stay in your DM copy and never reach players. ${Object.keys(S.rep || {}).length} towns scored now.</p><div class="f"><textarea id="sRep" style="min-height:70px" placeholder="Paste here"></textarea></div><p id="sRepE" style="color:#8c1d12;display:none;font-size:15px"></p><div class="btns"><button id="sRepL">Load reputation data</button></div></div>
    <div class="entry"><h4>Backup</h4><p class="muted">Copy this before big changes. Send it to Claude to bake new sessions into the site.</p><div class="btns"><button id="sCopy">Copy state</button></div><p class="muted">Saved data: ${(JSON.stringify(S).length / 1024).toFixed(1)} KB.</p></div>
    <div class="entry"><h4>Reset</h4><div class="btns"><button id="sReset">Reset everything to the starting state</button></div></div>`);
   const fi = $('#fbIn'), fo = $('#fbOut'); if (fi) fi.onclick = () => { fbSignIn(); close() }; if (fo) fo.onclick = () => { fbSignOut(); openSettings() };
   $('#sTravel').onclick = () => { const t = S.travel; t.hpd = Math.max(1, +$('#sHpd').value); t.nav = +$('#sNav').value; t.goggles = $('#sGog').checked; t.usePace = $('#sPace').checked; t.dogRests = $('#sDog').checked; t.roadCal = +$('#sCal').value || 1;
     drawer.querySelectorAll('[data-pm]').forEach(i => t.pace[+i.dataset.pm] = +i.value); changed(); toast('Travel settings saved') };
   $('#sTerr').onclick = () => { S.terrain = {}; changed(); openSettings() };
+  $('#sRep').oninput = () => { $('#sRepE').style.display = 'none' };
+  $('#sRepL').onclick = () => { const e = $('#sRepE'), bad = m => { e.textContent = m; e.style.display = 'block' };
+    const raw = $('#sRep').value.trim(); if (!raw) return bad('Paste the reputation data first.');
+    let o; try { o = JSON.parse(raw) } catch (x) { return bad('That isn\'t the data Claude sent. Copy the whole block and try again.') }
+    const rep = o && o.rep && typeof o.rep === 'object' ? o.rep : null; if (!rep) return bad('No reputation data found in that text.');
+    const ok = {}; for (const [k, v] of Object.entries(rep)) if (TOWNS.includes(k) && v) ok[k] = { r: clampRep(v.r), t: clampRep(v.t), a: clampRep(v.a), read: String(v.read || ''), moved: String(v.moved || ''), friction: String(v.friction || ''), risks: String(v.risks || '') };
+    if (!Object.keys(ok).length) return bad('No Ten-Towns entries found in that text.');
+    S.rep = Object.assign({}, S.rep || {}, ok); changed(); toast(Object.keys(ok).length + ' towns loaded'); openRep() };
   $('#sParty').onclick = () => { pickMode = { type: 'party' }; close(); toast('Tap the map where the party is', 6000) };
   $('#sCopy').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(S)); toast('Copied') } catch (e) { toast('Copy was blocked by the browser') } };
   $('#sReset').onclick = e => { if (e.target.dataset.c) { S = clone(DEF); ensureFc(); changed(); openSettings() } else { e.target.dataset.c = 1; e.target.textContent = 'Tap again to reset' } };
 }
 if (DM) {
+  const bRep = $('#bRep'); if (bRep) bRep.onclick = openRep;
   $('#bTime').onclick = openTime; $('#bWx').onclick = openWeather; $('#bLog').onclick = openLog; $('#bSet').onclick = openSettings;
   $('#bAdd').onclick = () => { pickMode = { type: 'add' }; toast('Tap the map where the new pin goes', 6000) };
   const bAr = $('#bArr'); if (bAr) bAr.onclick = () => { arranging = !arranging; bAr.classList.toggle('on', arranging); document.body.classList.toggle('arranging', arranging); close(); render(); toast(arranging ? 'Drag any pin to move it. Tap Arrange pins again to lock them.' : 'Pins locked', arranging ? 5000 : 2000) };
