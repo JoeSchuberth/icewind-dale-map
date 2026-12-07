@@ -817,7 +817,7 @@ function openVentures(i = 0) {
 $('#bVen').onclick = () => openVentures(0);
 
 function stonesHTML() { return `<span class="chip" style="color:#8c1d12;border-color:#8c1d12">${esc(S.stones.status)}</span><p style="margin-top:8px">${esc(S.stones.text)}</p>` +
-  (DM ? `<div class="dmnote"><div class="f"><label>Status</label><select id="stS">${['Dormant', 'Awakened — Thruun loose', 'Thruun slain', 'Thruun bound again', 'Claimed by Auril', 'Claimed for Levistus', 'Destroyed'].map(s => `<option ${s === S.stones.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div><div class="f"><label>What players read</label><textarea id="stT" style="min-height:80px">${esc(S.stones.text)}</textarea></div><div class="btns"><button id="stSave">Save</button></div></div>` : '') }
+  (DM ? `<div class="dmnote"><div class="f"><label>Status</label><select id="stS">${['Dormant', 'Awakened — Thruun loose', 'Thruun slain', 'Thruun vanished in Stygian ice', 'Thruun bound again', 'Claimed by Auril', 'Claimed for Levistus', 'Destroyed'].map(s => `<option ${s === S.stones.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div><div class="f"><label>What players read</label><textarea id="stT" style="min-height:80px">${esc(S.stones.text)}</textarea></div><div class="btns"><button id="stSave">Save</button></div></div>` : '') }
 function bindStones(after) { if (!DM) return; $('#stSave').onclick = () => { S.stones.status = $('#stS').value; S.stones.text = $('#stT').value; changed(); after() } }
 function openStones() { openText('Twenty Stones of Thruun', '', stonesHTML()); bindStones(openStones) }
 function openEvents() {
