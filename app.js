@@ -59,7 +59,8 @@ const DEF = {
   stones: { status: 'Awakened — Thruun loose', text: STONES_TXT },
   hag: {
     'caer-dineval': { name: 'The Hag & The Hound: On the Rocks', ms: [["Site leased from Sheriff Roark Thistlebeard (S13)", 1], ["Brand partnership with Oak Locke of Outlander Outfitters (S22)", 1], ["Good Mead miners arrive to work the rebuild (S23)", 1], ["Site cleared", 1], ["Crew housing", 0], ["Cellars dug", 0], ["Frames raised", 0], ["Walls up", 0], ["Roofs on", 0], ["Brew hall vats installed", 0], ["Dry stores for grain, hops and honey", 0], ["Sled yard and kennels", 0], ["Loading yard and shipping depot", 0], ["Kitchen", 0], ["Tavern hall", 0], ["Guest rooms", 0], ["Soft opening", 0], ["Grand opening", 0], ["Town wall: wall line surveyed and staked", 0], ["Town wall: trenches dug, stone delivered", 0], ["Town wall: low stone wall and timber gates", 0], ["Town wall: stone gatehouses", 0], ["Town wall: towers", 0]] },
-    targos: { name: 'The Hag & The Hound: On the Water', ms: [["Torvald Brask takes over the Luskan Arms to rebuild it (S27)", 1], ["Rubble cleared, ceiling shored", 0], ["Hall, bar and kitchen", 0], ["Rooms upstairs", 0], ["Reopened as On the Water", 0]] }
+    targos: { name: 'The Hag & The Hound: On the Water', ms: [["Torvald Brask takes over the Luskan Arms to rebuild it (S27)", 1], ["Rubble cleared, ceiling shored", 0], ["Hall, bar and kitchen", 0], ["Rooms upstairs", 0], ["Reopened as On the Water", 0]] },
+    'dougans-hole': { name: 'The Hag & The Hound: Between the Rocks', ms: [["Boathouse and net shed leased in Dougan's Hole (S32)", 1], ["Hilda Dejarr named caretaker and future barkeep (S32)", 1], ["Weathertight: roof patched, chimney and stove in", 0], ["Taproom completed", 0], ["Soft opening", 0], ["Second story construction", 0], ["Grand opening as Between the Rocks", 0]] }
   },
   terrain: {},
   routes: [{"a": "easthaven", "b": "caer-dineval", "name": "Easthaven ⇄ Caer-Dineval sled route", "status": "active", "text": "Opened through Scython's bargain (S16), with Sephek invested. Travis runs the dog teams from the Caer (S22)."}, {"a": "easthaven", "b": "bryn-shander", "name": "Easthaven ⇄ Bryn Shander (kennel hub)", "status": "proposed", "text": "Planned leg to the party's Cold Nose Kennels in Bryn Shander, the hub of the route."}, {"a": "bryn-shander", "b": "targos", "name": "Bryn Shander ⇄ Targos", "status": "proposed", "text": "Planned leg carrying Hag & Hound ale to On the Water."}, {"a": "bryn-shander", "b": "caer-dineval", "name": "Bryn Shander ⇄ Caer-Dineval", "status": "proposed", "text": "Planned leg that closes the loop back to the brewery."}],
@@ -326,7 +327,7 @@ function render0() {
       (nx, ny) => { if (l.custom) S.pins.find(p => p.id === l.id).px = [nx, ny]; else S.loc[l.id] = { ...(S.loc[l.id] || {}), px: [nx, ny] } });
   }
   const pp = partyPx(); pin(pp[0], pp[1], ICON.party, null, () => openParty(), (nx, ny) => { S.party = [nx, ny] });
-  for (const [id, h] of Object.entries(S.hag)) { if (!LOC[id]) continue; const [x, y] = h.px || [LOC[id].px[0] + (id === 'targos' ? -30 : 0), LOC[id].px[1] - 48]; pin(x, y, ICON.tavern, null, () => openVentures(id === 'targos' ? 1 : 0), (nx, ny) => { S.hag[id].px = [nx, ny] }); }
+  for (const [id, h] of Object.entries(S.hag)) { if (!LOC[id]) continue; const [x, y] = h.px || [LOC[id].px[0] + (id === 'targos' ? -30 : 0), LOC[id].px[1] - 48]; pin(x, y, ICON.tavern, null, () => openVentures({ targos: 1, 'dougans-hole': 2 }[id] || 0), (nx, ny) => { S.hag[id].px = [nx, ny] }); }
   const byLoc = {}; quests().filter(q => q.open).forEach(q => { if (q.at && LOC[q.at]) (byLoc[q.at] = byLoc[q.at] || []).push(q) });
   if (LOC['twenty-stones']) byLoc['twenty-stones'] = byLoc['twenty-stones'] || [];
   for (const [id, qs] of Object.entries(byLoc)) { const [x, y] = LOC[id].px, stones = id === 'twenty-stones';
@@ -526,6 +527,7 @@ const VZ = {
   rocks: [['site', /site cleared/i, 'Site cleared'], ['housing', /housing/i, 'Crew housing'], ['cellar', /cellar/i, 'Cellars'], ['frame', /frame/i, 'Frames'], ['walls', /walls up|walls and roof/i, 'Walls'], ['roof', /roof/i, 'Roof'],
     ['brew', /brew hall|brewhouse/i, 'Brew hall vats'], ['stores', /dry stores|granary/i, 'Dry stores'], ['sled', /sled yard|kennel/i, 'Sled yard and kennels'], ['yard', /loading|depot/i, 'Loading yard and shipping depot'], ['kitchen', /kitchen/i, 'Kitchen'], ['hall', /tavern hall/i, 'Tavern hall'], ['rooms', /guest rooms/i, 'Guest rooms'], ['soft', /soft opening/i, 'Soft opening'], ['grand', /grand opening/i, 'Grand opening']],
   wall: [['survey', /surveyed|staked/i, 'Wall line surveyed and staked'], ['ditch', /trench/i, 'Trenches dug, stone delivered'], ['north', /low stone wall/i, 'Low stone wall and timber gates'], ['gate', /gatehouse/i, 'Stone gatehouses'], ['towers', /towers/i, 'Towers']],
+  between: [['lease', /leased/i, 'Boathouse leased'], ['tight', /weathertight/i, 'Weathertight'], ['taproom', /taproom/i, 'Taproom'], ['soft', /soft opening/i, 'Soft opening'], ['upper', /second story/i, 'Second story'], ['open', /grand opening/i, 'Grand opening']],
   water: [['rubble', /rubble|ceiling/i, 'Rubble cleared, ceiling shored'], ['hall', /hall|bar/i, 'Hall, bar and kitchen'], ['rooms', /rooms/i, 'Rooms upstairs'], ['open', /reopen/i, 'Reopened as On the Water']]
 };
 function vzState(id, list) {
@@ -791,6 +793,11 @@ function vzWaterStage(st) {
   for (const [k] of VZ.water) if (st[k] !== 'done') return IMG[k] || 'final';
   return 'final' }
 
+function vzBetweenStage(st) {
+  const IMG = { lease: 1, tight: 2, taproom: 3, soft: 4, upper: 5, open: 'final' };
+  for (const [k] of VZ.between) if (st[k] !== 'done') return IMG[k] || 'final';
+  return 'final' }
+
 function vzWallStage(st) {
   const IMG = { survey: 1, ditch: 2, north: 3, gate: 4, towers: 'final' };
   for (const [k] of VZ.wall) if (st[k] !== 'done') return IMG[k] || 'final';
@@ -804,11 +811,13 @@ function openVentures(i = 0) {
       return `${vzImg('rocks', vzRocksStage(a.st), vzRocks(a.st, a.nextKey))}${cap(a.next, 'Open for business')}${S.hag['caer-dineval'] ? hagHTML('caer-dineval', m => !WALLRE.test(m[0])) : ''}` }],
     ['On the Water', 'targos', () => { const a = vzState('targos', VZ.water);
       return `${vzImg('water', vzWaterStage(a.st), vzWater(a.st, a.nextKey))}${cap(a.next, 'Open for business')}${S.hag.targos ? hagHTML('targos') : ''}` }],
+    ['Between the Rocks', 'dougans-hole', () => { const a = vzState('dougans-hole', VZ.between);
+      return `${vzImg('between', vzBetweenStage(a.st), '')}${cap(a.next, 'Open for business')}${S.hag['dougans-hole'] ? hagHTML('dougans-hole') : ''}` }],
     ['Town wall', 'caer-dineval', () => { const w = vzState('caer-dineval', VZ.wall);
       return `${vzImg('wall', vzWallStage(w.st), vzWall(w.st))}${cap(w.next, 'The town wall is complete')}${S.hag['caer-dineval'] ? hagHTML('caer-dineval', m => WALLRE.test(m[0]), WALLRE) : ''}` }, 'Town wall: '],
     ['Trade route', null, () => { const rs = S.routes.filter(r => DM || r.status !== 'hidden');
       return `<div class="vz vz-routes">${vzRoutes(rs)}</div>${VZKEY}${rs.map(r => `<div class="entry"><h4>${esc(r.name)}</h4><span class="chip">${esc({ active: 'Running', proposed: 'Planned', disrupted: 'Disrupted', hidden: 'Hidden' }[r.status] || r.status)}</span>${r.text ? `<p style="margin-top:6px">${esc(r.text)}</p>` : ''}</div>`).join('')}` }]];
-  openText('The Hag & The Hound', '', `${VZDEFS}<div class="tabs">${tabs.map((t, j) => `<button data-v="${j}">${t[0]}</button>`).join('')}</div><div id="vb"></div>`);
+  openText('The Hag & The Hound', '', `${VZDEFS}<div class="tabs vtabs">${tabs.map((t, j) => `<button data-v="${j}">${t[0]}</button>`).join('')}</div><div id="vb"></div>`);
   const vb = drawer.querySelector('#vb'), show = j => { const [, id, html] = tabs[j]; vb.innerHTML = html(); vzBind(vb); drawer.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', +b.dataset.v === j));
     if (DM && id && S.hag[id]) { vb.querySelectorAll('[data-ms]').forEach(c => c.onchange = () => { S.hag[id].ms[+c.dataset.ms][1] = c.checked ? 1 : 0; changed(); show(j) });
       const add = vb.querySelector('#msAdd'); if (add) add.onclick = () => { const v = vb.querySelector('#msNew').value.trim(); if (v) { S.hag[id].ms.push([(tabs[j][3] || '') + v, 0]); changed(); show(j) } } } };
@@ -1026,7 +1035,7 @@ function fbStart() {
 }
 function fbSignIn() { if (!fbInit()) return toast('Sync is not set up yet', 4000); firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e => toast(e.code === 'auth/unauthorized-domain' ? 'This site is not on Firebase\'s authorized domains list yet' : 'Sign-in did not finish (' + (e.code || e.message) + ')', 7000)) }
 function fbSignOut() { if (fbdb) firebase.auth().signOut() }
-function adopt(rec) { if (!rec || !rec.v) return false; S = Object.assign(clone(DEF), rec); S.terrain = rec.terrain || {}; S.travel = Object.assign(clone(DEF.travel), rec.travel || {}); S.weather = Object.assign(clone(DEF.weather), rec.weather || {}); if (DM) ensureFc(); return true }
+function adopt(rec) { if (!rec || !rec.v) return false; S = Object.assign(clone(DEF), rec); S.terrain = rec.terrain || {}; S.travel = Object.assign(clone(DEF.travel), rec.travel || {}); S.weather = Object.assign(clone(DEF.weather), rec.weather || {}); S.hag = Object.assign(clone(DEF.hag), rec.hag || {}); if (DM) ensureFc(); return true }
 // ---------------- TV mode ----------------
 const TV = new URLSearchParams(location.search).has('tv');
 if (TV) document.body.classList.add('tv');
